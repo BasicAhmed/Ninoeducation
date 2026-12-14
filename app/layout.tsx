@@ -1,3 +1,4 @@
+import { Analytics } from "@vercel/analytics/next";
 import type { Metadata } from "next";
 import { IBM_Plex_Sans_Arabic, Inter } from "next/font/google";
 import "./globals.css";
@@ -53,6 +54,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
         {children}
         <WhatsAppButton lang={lang} />
         <MobileCTA lang={lang} />
+        <Analytics />
         <MotionEffects />
       </body>
     </html>

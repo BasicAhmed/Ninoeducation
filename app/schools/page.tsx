@@ -1,3 +1,4 @@
+import { QuickLead } from "@/components/QuickLead";
 import { pageMetadata } from "@/lib/seo";
 import { SITE_URL } from "@/lib/constants";
 import { getPublishedSchools, PROVINCES } from "@/lib/schools";
@@ -176,6 +177,10 @@ export default async function SchoolsPage({
               </>
             )}
           </form>
+
+          <div className="mt-16">
+            <QuickLead lang={lang} interest="schools list" />
+          </div>
         </div>
       </main>
       <SiteFooter />

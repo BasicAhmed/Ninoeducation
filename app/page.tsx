@@ -1,3 +1,4 @@
+import { QuickLead } from "@/components/QuickLead";
 import { localHref } from "@/lib/i18n/href";
 import Link from "next/link";
 import Image from "next/image";
@@ -382,6 +383,13 @@ export default async function Home() {
                 </div>
               </Reveal>
             </div>
+          </div>
+        </section>
+
+        {/* Quick lead capture, right after the reasons to trust us. */}
+        <section className="bg-nino-cream px-5 pb-24 sm:px-6">
+          <div className="mx-auto max-w-3xl">
+            <QuickLead lang={lang} tone="dark" interest="homepage" />
           </div>
         </section>
 

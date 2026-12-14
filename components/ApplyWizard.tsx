@@ -1,4 +1,5 @@
 "use client";
+import { track } from "@vercel/analytics";
 
 import { useState, useRef, useEffect, useLayoutEffect, forwardRef } from "react";
 import {
@@ -244,6 +245,7 @@ export function ApplyWizard({
       }).catch(() => {});
     }
 
+    track("apply_step", { step: step + 1, lang });
     setStep((s) => Math.min(s + 1, STEPS.length - 1));
   }
   function back() {

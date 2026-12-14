@@ -1,3 +1,4 @@
+import { QuickLead } from "@/components/QuickLead";
 import { schoolMetadata, schoolName, schoolShortEn, schoolLongEn } from "@/lib/seo";
 import { notFound } from "next/navigation";
 import Link from "next/link";
@@ -227,6 +228,9 @@ export default async function SchoolProfilePage({
               {t.apply}
             </Link>
           </aside>
+        </div>
+        <div className="mx-auto max-w-3xl px-6 pb-16">
+          <QuickLead lang={lang} interest={name} />
         </div>
       </main>
       <SiteFooter />

@@ -1,3 +1,4 @@
+import { QuickLead } from "@/components/QuickLead";
 import Link from "next/link";
 import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
@@ -117,6 +118,12 @@ export function GuideArticle({
 
           <div className="mt-10 space-y-14 leading-relaxed text-nino-ink/80">{children}</div>
 
+          {/* Short lead form: most readers are still researching and won't
+              start a 7-step application, but will leave a WhatsApp number. */}
+          <div className="mt-14">
+            <QuickLead lang={lang} interest={title} />
+          </div>
+
           {/* FAQ */}
           <section className="mt-16 border-t border-nino-line pt-10">
             <h2 className="font-display text-2xl">{t.faqHeading}</h2>
@@ -143,7 +150,7 @@ export function GuideArticle({
                 {related.map((r) => (
                   <li key={r.href}>
                     <Link href={lang === "en" && !r.href.startsWith("/en/") ? `/en${r.href}` : r.href} className="text-nino-orange hover:underline">
-                      {r.title} ←
+                      {r.title} {lang === "en" ? "→" : "←"}
                     </Link>
                   </li>
                 ))}
