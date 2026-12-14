@@ -78,6 +78,20 @@ export const GUIDES: GuideMeta[] = [
     descriptionEn: "Practical tips from before you arrive through the middle of your program.",
   },
   {
+    href: "/guides/pilot-requirements",
+    titleAr: "شروط دراسة الطيران 2026",
+    titleEn: "Requirements to Become a Pilot",
+    descriptionAr: "العمر، الفحص الطبي، الدراسة واللغة: هل تنطبق عليك الشروط؟",
+    descriptionEn: "Age, medical, education and English: do you qualify?",
+  },
+  {
+    href: "/guides/best-country-to-study-aviation",
+    titleAr: "أفضل دولة لدراسة الطيران",
+    titleEn: "Best Country to Study Aviation",
+    descriptionAr: "مقارنة تكلفة رخصة CPL في 8 دول، من الأرخص للأغلى.",
+    descriptionEn: "CPL cost compared across 8 countries, cheapest first.",
+  },
+  {
     href: "/guides/pilot-salary-and-jobs",
     titleAr: "كم راتب الطيار؟ رواتب الطيارين 2026",
     titleEn: "Pilot Salary 2026: What Pilots Really Earn",

@@ -311,6 +311,30 @@ export const SEO_PAGES = {
         "Practical advice from past students: how to settle in fast, manage your budget and finish pilot training in South Africa on time.",
     },
   },
+  "/guides/pilot-requirements": {
+    ar: {
+      title: "شروط دراسة الطيران 2026: العمر والفحص الطبي والتخصص",
+      description:
+        "شروط دراسة الطيران في جنوب أفريقيا: العمر المطلوب لرخصة PPL و CPL، الفحص الطبي Class 1، شرط القسم العلمي، اللغة الإنجليزية، وهل النظارة تمنعك.",
+    },
+    en: {
+      title: "Requirements to Become a Pilot in South Africa (2026)",
+      description:
+        "Pilot requirements in South Africa: minimum age for PPL and CPL, Class 1 medical, school subjects, ICAO English, and what international students need.",
+    },
+  },
+  "/guides/best-country-to-study-aviation": {
+    ar: {
+      title: "أفضل دولة لدراسة الطيران 2026: مقارنة التكلفة في 8 دول",
+      description:
+        "أين تدرس الطيران؟ مقارنة تكلفة رخصة الطيار التجاري في جنوب أفريقيا، مصر، الفلبين، أمريكا، بريطانيا، كندا، أستراليا والهند، وأرخص دولة لدراسة الطيران.",
+    },
+    en: {
+      title: "Best Country to Study Aviation 2026: Pilot Training Cost Compared",
+      description:
+        "Where to train as a pilot: CPL cost in South Africa, the Philippines, the USA, the UK, Canada, Australia, India and Egypt, and the cheapest country for pilot training.",
+    },
+  },
   "/guides/pilot-salary-and-jobs": {
     ar: {
       title: "كم راتب الطيار؟ رواتب الطيارين 2026 في الخليج وجنوب أفريقيا والهند",

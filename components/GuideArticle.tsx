@@ -2,6 +2,9 @@ import Link from "next/link";
 import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SITE_URL } from "@/lib/constants";
+
+// Bump when the guides are reviewed; shown on the page and in schema.
+const CONTENT_REVIEWED = "2026-12-15";
 import type { Lang } from "@/lib/i18n/dictionaries";
 
 export type FaqItem = { q: string; a: string };
@@ -48,14 +51,43 @@ export function GuideArticle({
   const t = CHROME[lang];
   const url = `${SITE_URL}${lang === "en" ? "/en" : ""}${path}`;
 
+  const home = `${SITE_URL}${lang === "en" ? "/en" : ""}`;
+  const org = {
+    "@type": "Organization",
+    name: lang === "en" ? "Nino Education" : "نينو إديوكيشن",
+    url: SITE_URL,
+    logo: { "@type": "ImageObject", url: `${SITE_URL}/brand/nino-logo-schema.png` },
+  };
   const articleJsonLd = {
     "@context": "https://schema.org",
     "@type": "Article",
     headline: title,
     description: intro,
-    author: { "@type": "Organization", name: "نينو إديوكيشن" },
-    publisher: { "@type": "Organization", name: "نينو إديوكيشن" },
+    inLanguage: lang,
+    image: `${SITE_URL}/brand/hero-cessna.jpg`,
+    // Freshness is a ranking signal for cost and salary questions; the
+    // content is reviewed as a set, so one review date covers it.
+    datePublished: "2026-09-01",
+    dateModified: CONTENT_REVIEWED,
+    author: org,
+    publisher: org,
     mainEntityOfPage: url,
+  };
+
+  // Home > section > page, shown by Google instead of the raw URL.
+  const section = path.startsWith("/guides/")
+    ? { name: lang === "en" ? "Guides" : "الأدلة", href: "/guides" }
+    : path.startsWith("/flight-schools/")
+      ? { name: lang === "en" ? "Flight Schools" : "مدارس الطيران", href: "/schools" }
+      : { name: lang === "en" ? "Pilot Training" : "دراسة الطيران", href: "/guides/study-aviation-in-south-africa" };
+  const breadcrumbJsonLd = {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: [
+      { "@type": "ListItem", position: 1, name: lang === "en" ? "Home" : "الرئيسية", item: home },
+      { "@type": "ListItem", position: 2, name: section.name, item: `${home}${section.href}` },
+      { "@type": "ListItem", position: 3, name: title, item: url },
+    ],
   };
 
   const faqJsonLd = {
@@ -72,12 +104,16 @@ export function GuideArticle({
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(articleJsonLd) }} />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(faqJsonLd) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }} />
       <SiteHeader />
       <main className="flex-1 bg-nino-white">
         <article className="mx-auto max-w-3xl px-6 pb-10 pt-28">
           <p className="font-mono text-xs uppercase tracking-widest text-nino-orange">{kicker}</p>
           <h1 className="mt-3 font-display text-4xl leading-tight md:text-5xl">{title}</h1>
           <p className="mt-4 text-lg text-nino-ink/70">{intro}</p>
+          <p className="mt-3 text-xs text-nino-ink/50">
+            {lang === "en" ? "Last updated: December 2026" : "آخر تحديث: ديسمبر 2026"}
+          </p>
 
           <div className="mt-10 space-y-14 leading-relaxed text-nino-ink/80">{children}</div>
 

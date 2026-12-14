@@ -99,11 +99,13 @@ export default async function SacaaMedicalGuidePage() {
     : "Before you invest your time and money in training, make sure you understand who the regulator is, and whether you meet the basic medical requirements for holding a pilot license.";
   const related = lang === "ar"
     ? [
+        { title: "شروط دراسة الطيران 2026", href: "/guides/pilot-requirements" },
         { title: "الفرق بين PPL و CPL", href: "/guides/ppl-vs-cpl" },
         { title: "التأشيرة الدراسية لجنوب أفريقيا", href: "/guides/south-africa-study-visa" },
         { title: "كم تستغرق مدة دراسة الطيران؟", href: "/guides/how-long-to-become-a-pilot" },
       ]
     : [
+        { title: "Requirements to become a pilot", href: "/en/guides/pilot-requirements" },
         { title: "PPL vs CPL", href: "/en/guides/ppl-vs-cpl" },
         { title: "South Africa's Study Visa", href: "/en/guides/south-africa-study-visa" },
         { title: "How Long Does Aviation Training Take?", href: "/en/guides/how-long-to-become-a-pilot" },

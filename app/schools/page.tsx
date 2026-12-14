@@ -1,4 +1,5 @@
 import { pageMetadata } from "@/lib/seo";
+import { SITE_URL } from "@/lib/constants";
 import { getPublishedSchools, PROVINCES } from "@/lib/schools";
 import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
@@ -36,8 +37,22 @@ export default async function SchoolsPage({
     q: sp.q || undefined,
   });
 
+  // Lets Google read this page as a ranked list of schools.
+  const listJsonLd = {
+    "@context": "https://schema.org",
+    "@type": "ItemList",
+    name: t.title,
+    itemListElement: schools.slice(0, 30).map((s, i) => ({
+      "@type": "ListItem",
+      position: i + 1,
+      url: `${SITE_URL}${lang === "en" ? "/en" : ""}/schools/${s.slug}`,
+      name: lang === "en" && s.nameEn ? s.nameEn : s.nameAr,
+    })),
+  };
+
   return (
     <>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(listJsonLd) }} />
       <SiteHeader />
       <main className="flex-1 bg-nino-cream">
         <div className="mx-auto max-w-6xl px-6 pb-14 pt-28">

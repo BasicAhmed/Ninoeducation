@@ -79,6 +79,9 @@ function ArabicBody() {
           <li><strong>تكلفة أقل بكثير:</strong> تدريب بجودة عالمية بجزء من تكلفة الولايات المتحدة أو أوروبا، وأحيانًا أقل من بعض الدول العربية نفسها.</li>
           <li><strong>بيئة إنجليزية جاهزة:</strong> التدريب والاختبارات بالكامل بالإنجليزية، دون الحاجة لتعلم لغة جديدة أولًا.</li>
         </ul>
+        <p className="mt-3">
+          <Link href="/guides/best-country-to-study-aviation" className="text-nino-orange hover:underline">قارن جنوب أفريقيا بدول أخرى لدراسة الطيران</Link>.
+        </p>
       </section>
 
       <section id="cost">
@@ -131,7 +134,7 @@ function ArabicBody() {
         <p className="mt-3">
           المتطلبات الأساسية تختلف قليلًا بين المدارس، لكنها غالبًا تشمل: جواز سفر ساري المفعول، شهادة ثانوية عامة، مستوى إنجليزي مقبول (لا يشترط أن يكون ممتازًا من البداية)، وشهادة طبية أولية من طبيب طيران معتمد — راجع{" "}
           <Link href="/guides/sacaa-medical-requirements" className="text-nino-orange hover:underline">دليل المتطلبات الطبية</Link>{" "}
-          للتفاصيل.
+          للتفاصيل، و{" "}<Link href="/guides/pilot-requirements" className="text-nino-orange hover:underline">شروط دراسة الطيران كاملة</Link>.
         </p>
         <p className="mt-3">
           بعد قبولك، ستحتاج تأشيرة دراسة (Study Visa) للدخول القانوني والتدريب في جنوب أفريقيا. المستندات الأساسية عادة تشمل خطاب قبول من المدرسة، إثبات قدرة مالية على تغطية التكاليف، وجواز سفر ساري لمدة كافية. راجع{" "}
@@ -190,6 +193,9 @@ function EnglishBody() {
           <li><strong>Much lower cost:</strong> World-class training at a fraction of the cost of the US or Europe, and sometimes lower than some Arab countries themselves.</li>
           <li><strong>An English-ready environment:</strong> Training and exams are entirely in English, with no need to learn a new language first.</li>
         </ul>
+        <p className="mt-3">
+          <Link href="/en/guides/best-country-to-study-aviation" className="text-nino-orange hover:underline">Compare South Africa with other countries for pilot training</Link>.
+        </p>
       </section>
 
       <section id="cost">
@@ -242,7 +248,7 @@ function EnglishBody() {
         <p className="mt-3">
           Basic requirements vary slightly between schools, but generally include: a valid passport, a high school diploma, an acceptable English level (not required to be excellent from the start), and an initial medical certificate from an approved aviation doctor — see the{" "}
           <Link href="/en/guides/sacaa-medical-requirements" className="text-nino-orange hover:underline">medical requirements guide</Link>{" "}
-          for details.
+          for details, and the{" "}<Link href="/en/guides/pilot-requirements" className="text-nino-orange hover:underline">full list of pilot requirements</Link>.
         </p>
         <p className="mt-3">
           After acceptance, you&apos;ll need a study visa for legal entry and training in South Africa. Core documents typically include an acceptance letter from the school, proof of financial means to cover costs, and a passport valid for a sufficient period. See the{" "}

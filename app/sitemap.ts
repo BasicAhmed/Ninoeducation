@@ -33,6 +33,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     "/guides/tips-to-succeed-in-south-africa",
     "/guides/pilot-salary-and-jobs",
     "/guides/why-is-flight-training-expensive",
+    "/guides/pilot-requirements",
+    "/guides/best-country-to-study-aviation",
   ];
 
   // Every bilingual page is listed once per language, each entry
