@@ -1,4 +1,5 @@
 "use client";
+import { localHref } from "@/lib/i18n/href";
 
 import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
@@ -29,13 +30,13 @@ export function MobileCTA({ lang }: { lang: Lang }) {
       style={{ paddingBottom: "max(0.75rem, env(safe-area-inset-bottom))" }}
     >
       <Link
-        href="/quiz"
+        href={localHref(lang, "/quiz")}
         className="flex-1 rounded-full border border-white/25 px-4 py-2.5 text-center text-sm font-medium text-white"
       >
         {t.quiz}
       </Link>
       <Link
-        href="/apply"
+        href={localHref(lang, "/apply")}
         className="flex-[1.4] rounded-full bg-gradient-to-r from-nino-orange to-[#ff7a3d] px-4 py-2.5 text-center text-sm font-medium text-white shadow-lg shadow-black/30"
       >
         {t.apply}

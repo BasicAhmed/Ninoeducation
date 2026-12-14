@@ -17,7 +17,7 @@ export function HomeGuides({ lang }: { lang: Lang }) {
             <h2 className="mt-3 font-display text-3xl md:text-4xl">{t.title}</h2>
             <p className="mt-2 max-w-md text-nino-ink/70">{t.subtitle}</p>
           </div>
-          <Link href="/guides" className="shrink-0 text-sm font-medium text-nino-orange hover:underline">
+          <Link href={lang === "en" ? "/en/guides" : "/guides"} className="shrink-0 text-sm font-medium text-nino-orange hover:underline">
             {t.viewAll}
           </Link>
         </Reveal>

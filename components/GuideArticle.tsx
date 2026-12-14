@@ -106,7 +106,7 @@ export function GuideArticle({
               <ul className="mt-4 space-y-2">
                 {related.map((r) => (
                   <li key={r.href}>
-                    <Link href={lang === "en" ? `/en${r.href}` : r.href} className="text-nino-orange hover:underline">
+                    <Link href={lang === "en" && !r.href.startsWith("/en/") ? `/en${r.href}` : r.href} className="text-nino-orange hover:underline">
                       {r.title} ←
                     </Link>
                   </li>

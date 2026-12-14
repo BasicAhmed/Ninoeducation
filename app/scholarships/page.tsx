@@ -1,3 +1,4 @@
+import { localHref } from "@/lib/i18n/href";
 import { pageMetadata } from "@/lib/seo";
 import Link from "next/link";
 import { GraduationCap, Tag, Rocket, Users, HeartHandshake } from "lucide-react";
@@ -68,7 +69,7 @@ export default async function ScholarshipsPage() {
             <h2 className="font-display text-xl">{t.honestyTitle}</h2>
             <p className="mt-2 leading-relaxed text-nino-ink/70">{t.honestyBody}</p>
             <Link
-              href="/guides/why-is-flight-training-expensive"
+              href={localHref(lang, "/guides/why-is-flight-training-expensive")}
               className="mt-3 inline-block text-sm font-medium text-nino-orange hover:underline"
             >
               {t.honestyLink} ←
@@ -113,7 +114,7 @@ export default async function ScholarshipsPage() {
                 {t.whatsappCta}
               </a>
               <Link
-                href="/apply"
+                href={localHref(lang, "/apply")}
                 className="rounded-full border border-white/30 px-7 py-3 text-sm font-medium text-white hover:border-white"
               >
                 {t.applyAnywayCta}

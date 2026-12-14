@@ -1,4 +1,5 @@
 "use client";
+import { localHref } from "@/lib/i18n/href";
 
 import { useRef, useState } from "react";
 import Link from "next/link";
@@ -77,10 +78,7 @@ export function JourneyHub({ t, lang }: { t: HomeText; lang: Lang }) {
   const total = t.stages.length;
   const stage = t.stages[active];
   const Next = lang === "ar" ? ArrowLeft : ArrowRight;
-  // Guides have English versions under /en; other pages pick up the
-  // language from the cookie set by the language toggle.
-  const localize = (href: string) =>
-    lang === "en" && href.startsWith("/guides/") ? `/en${href}` : href;
+  const localize = (href: string) => localHref(lang, href);
 
   function select(i: number, focus = false) {
     const next = Math.max(0, Math.min(total - 1, i));
@@ -249,7 +247,7 @@ export function JourneyHub({ t, lang }: { t: HomeText; lang: Lang }) {
             </button>
           ) : (
             <Link
-              href="/apply"
+              href={localHref(lang, "/apply")}
               className="border-b-2 border-nino-orange pb-0.5 font-semibold text-nino-ink hover:text-nino-orange"
             >
               {t.hubDone}

@@ -1,3 +1,4 @@
+import { localHref } from "@/lib/i18n/href";
 import Link from "next/link";
 import Image from "next/image";
 import {
@@ -255,7 +256,7 @@ export default async function Home() {
                 return (
                   <Link
                     key={q.href}
-                    href={q.href}
+                    href={localHref(lang, q.href)}
                     className={`fade-up group relative flex flex-col gap-3.5 overflow-hidden rounded-[18px] border p-4 backdrop-blur-md transition duration-300 hover:-translate-y-1 ${
                       main
                         ? "border-nino-orange bg-nino-orange hover:bg-[#ff6a24]"
@@ -286,7 +287,7 @@ export default async function Home() {
             </nav>
             <p className="fade-up mt-4 text-sm text-white/70" style={{ animationDelay: "1.35s" }}>
               {h.returningLead}{" "}
-              <Link href="/track" className="border-b border-white/50 text-white hover:border-nino-orange hover:text-nino-orange">
+              <Link href={localHref(lang, "/track")} className="border-b border-white/50 text-white hover:border-nino-orange hover:text-nino-orange">
                 {h.returningTrack}
               </Link>{" "}
               {h.returningOr}{" "}
@@ -340,7 +341,7 @@ export default async function Home() {
                   </div>
                   <h3 className="mt-4 font-display text-xl">{dict.whyUs.item1Title}</h3>
                   <p className="relative mt-1.5 max-w-md text-sm text-white/65">{dict.whyUs.item1Body}</p>
-                  <Link href="/about" className="relative mt-5 inline-block border-b-2 border-current text-sm font-semibold hover:text-nino-orange">
+                  <Link href={localHref(lang, "/about")} className="relative mt-5 inline-block border-b-2 border-current text-sm font-semibold hover:text-nino-orange">
                     {h.aboutLink}
                   </Link>
                 </div>
@@ -392,7 +393,7 @@ export default async function Home() {
                 <SectionHeading title={h.schoolsTitle} subtitle={dict.schoolsSection.browseBody} />
               </Reveal>
               <Link
-                href="/schools"
+                href={localHref(lang, "/schools")}
                 className="rounded-full bg-nino-ink px-6 py-3 text-sm font-semibold text-white transition hover:bg-nino-orange active:scale-95"
               >
                 {dict.schoolsSection.browseCta}
@@ -412,7 +413,7 @@ export default async function Home() {
               </div>
             ) : (
               <Link
-                href="/schools"
+                href={localHref(lang, "/schools")}
                 className="mt-10 block rounded-2xl border border-dashed border-nino-line p-10 text-center text-nino-ink/60 hover:border-nino-orange"
               >
                 {dict.schoolsSection.browseTitle}
@@ -482,7 +483,7 @@ export default async function Home() {
                   />
                 </Reveal>
                 <Link
-                  href="/accommodation"
+                  href={localHref(lang, "/accommodation")}
                   className="border-b-2 border-nino-orange pb-0.5 text-sm font-semibold hover:text-nino-orange"
                 >
                   {dict.accommodationSection.browseCta}
@@ -555,13 +556,13 @@ export default async function Home() {
               <p className="mx-auto mt-3 max-w-md text-white/90">{dict.finalCta.subtitle}</p>
               <div className="mt-8 flex flex-wrap items-center justify-center gap-2.5">
                 <Link
-                  href="/apply"
+                  href={localHref(lang, "/apply")}
                   className="rounded-full bg-white px-7 py-3.5 text-sm font-semibold text-nino-ink transition hover:bg-nino-ink hover:text-white active:scale-95"
                 >
                   {dict.finalCta.ctaApply}
                 </Link>
                 <Link
-                  href="/quiz"
+                  href={localHref(lang, "/quiz")}
                   className="rounded-full border border-white/55 px-6 py-3.5 text-sm font-semibold transition hover:bg-white/10 active:scale-95"
                 >
                   {dict.finalCta.ctaQuiz}

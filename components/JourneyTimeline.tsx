@@ -1,4 +1,5 @@
 "use client";
+import { localHref } from "@/lib/i18n/href";
 
 import { useState } from "react";
 import Link from "next/link";
@@ -121,7 +122,7 @@ export function JourneyTimeline({ lang }: { lang: Lang }) {
         {isLast && (
           <div className="mt-8 flex flex-wrap gap-3">
             <Link
-              href="/apply"
+              href={localHref(lang, "/apply")}
               className="rounded-full bg-nino-orange px-7 py-3.5 text-sm font-medium text-white shadow-lg shadow-nino-orange/30 transition-transform hover:bg-nino-ink active:scale-95"
             >
               {t.applyNow}

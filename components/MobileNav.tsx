@@ -1,4 +1,5 @@
 "use client";
+import { localHref } from "@/lib/i18n/href";
 
 import Link from "next/link";
 import { useState } from "react";
@@ -35,7 +36,7 @@ export function MobileNav({ lang, tone = "dark" }: { lang: Lang; tone?: "dark" |
             {links.map((l) => (
               <Link
                 key={l.href}
-                href={l.href}
+                href={localHref(lang, l.href)}
                 onClick={() => setOpen(false)}
                 className="rounded-lg px-3 py-3 text-base font-medium hover:bg-nino-white"
               >
@@ -43,7 +44,7 @@ export function MobileNav({ lang, tone = "dark" }: { lang: Lang; tone?: "dark" |
               </Link>
             ))}
             <Link
-              href="/apply"
+              href={localHref(lang, "/apply")}
               onClick={() => setOpen(false)}
               className="mt-2 rounded-full bg-nino-orange px-4 py-3 text-center text-sm font-medium text-white hover:bg-nino-ink"
             >

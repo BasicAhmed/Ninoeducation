@@ -1,3 +1,5 @@
+import { localHref } from "@/lib/i18n/href";
+import { CITIES, NATIONALITIES } from "@/lib/landing-data";
 import Link from "next/link";
 import { WHATSAPP_NUMBER, WHATSAPP_COMMUNITY_LINK } from "@/lib/constants";
 import { getLang } from "@/lib/i18n/get-lang";
@@ -20,52 +22,52 @@ export async function SiteFooter() {
             <p className="font-medium text-nino-ink">{t.linksHeading}</p>
             <ul className="mt-2 grid grid-cols-2 gap-x-6 gap-y-2">
               <li>
-                <Link href="/schools" className="hover:text-nino-orange">
+                <Link href={localHref(lang, "/schools")} className="hover:text-nino-orange">
                   {nav.schools}
                 </Link>
               </li>
               <li>
-                <Link href="/accommodation" className="hover:text-nino-orange">
+                <Link href={localHref(lang, "/accommodation")} className="hover:text-nino-orange">
                   {nav.accommodation}
                 </Link>
               </li>
               <li>
-                <Link href="/apply" className="hover:text-nino-orange">
+                <Link href={localHref(lang, "/apply")} className="hover:text-nino-orange">
                   {nav.apply}
                 </Link>
               </li>
               <li>
-                <Link href="/track" className="hover:text-nino-orange">
+                <Link href={localHref(lang, "/track")} className="hover:text-nino-orange">
                   {t.track}
                 </Link>
               </li>
               <li>
-                <Link href="/guides/study-aviation-in-south-africa" className="hover:text-nino-orange">
+                <Link href={localHref(lang, "/guides/study-aviation-in-south-africa")} className="hover:text-nino-orange">
                   {t.guide}
                 </Link>
               </li>
               <li>
-                <Link href="/journey" className="hover:text-nino-orange">
+                <Link href={localHref(lang, "/journey")} className="hover:text-nino-orange">
                   {t.journeyLink}
                 </Link>
               </li>
               <li>
-                <Link href="/about" className="hover:text-nino-orange">
+                <Link href={localHref(lang, "/about")} className="hover:text-nino-orange">
                   {t.aboutLink}
                 </Link>
               </li>
               <li>
-                <Link href="/dashboard" className="hover:text-nino-orange">
+                <Link href={localHref(lang, "/dashboard")} className="hover:text-nino-orange">
                   {t.dashboardLink}
                 </Link>
               </li>
               <li>
-                <Link href="/scholarships" className="hover:text-nino-orange">
+                <Link href={localHref(lang, "/scholarships")} className="hover:text-nino-orange">
                   {t.scholarshipsLink}
                 </Link>
               </li>
               <li>
-                <Link href="/consultation" className="hover:text-nino-orange">
+                <Link href={localHref(lang, "/consultation")} className="hover:text-nino-orange">
                   {t.consultationLink}
                 </Link>
               </li>
@@ -89,7 +91,35 @@ export async function SiteFooter() {
             </a>
           </div>
         </div>
-        <p className="mt-10 border-t border-nino-line pt-6 text-xs text-nino-ink/40">
+        {/* Every city and nationality page, linked from every page —
+            the main way search engines find and value them. */}
+        <div className="mt-10 grid gap-6 border-t border-nino-line pt-6 md:grid-cols-2">
+          <div>
+            <p className="font-medium text-nino-ink">{lang === "ar" ? "مدارس الطيران حسب المدينة" : "Flight schools by city"}</p>
+            <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1">
+              {CITIES.map((c) => (
+                <li key={c.slug}>
+                  <Link href={localHref(lang, `/flight-schools/${c.slug}`)} className="hover:text-nino-orange">
+                    {c.name[lang]}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
+          <div>
+            <p className="font-medium text-nino-ink">{lang === "ar" ? "دراسة الطيران حسب بلدك" : "Pilot training by country"}</p>
+            <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1">
+              {NATIONALITIES.map((n) => (
+                <li key={n.slug}>
+                  <Link href={localHref(lang, `/pilot-training/${n.slug}`)} className="hover:text-nino-orange">
+                    {lang === "ar" ? n.country.ar : n.country.en.replace(/^the /, "The ")}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+        <p className="mt-6 border-t border-nino-line pt-6 text-xs text-nino-ink/40">
           © {new Date().getFullYear()} {t.rights}
         </p>
       </div>

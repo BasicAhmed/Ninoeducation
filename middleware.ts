@@ -16,6 +16,14 @@ import type { NextRequest } from "next/server";
 export function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
+  // A doubled prefix (/en/en/...) was produced by an old linking bug
+  // and may still be in Google's index; collapse it permanently.
+  if (pathname === "/en/en" || pathname.startsWith("/en/en/")) {
+    const url = request.nextUrl.clone();
+    url.pathname = pathname.replace(/^(\/en)+(?=\/|$)/, "/en");
+    return NextResponse.redirect(url, 308);
+  }
+
   if (pathname === "/en" || pathname.startsWith("/en/")) {
     const strippedPath = pathname === "/en" ? "/" : pathname.slice(3);
     const url = request.nextUrl.clone();

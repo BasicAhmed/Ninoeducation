@@ -1,6 +1,7 @@
 import type { MetadataRoute } from "next";
 import { getPublishedSchools, getPublishedAccommodations } from "@/lib/schools";
 import { SITE_URL } from "@/lib/constants";
+import { CITIES, NATIONALITIES } from "@/lib/landing-data";
 
 export const dynamic = "force-dynamic";
 
@@ -56,6 +57,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
   const staticRoutes: MetadataRoute.Sitemap = [
     ...bilingualPaths.flatMap((p) => pair(p)),
+    ...CITIES.flatMap((c) => pair(`/flight-schools/${c.slug}`, { priority: 0.85 })),
+    ...NATIONALITIES.flatMap((n) => pair(`/pilot-training/${n.slug}`, { priority: 0.85 })),
     { url: `${SITE_URL}/accommodation`, changeFrequency: "weekly", priority: 0.7 },
   ];
 
