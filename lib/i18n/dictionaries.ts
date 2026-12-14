@@ -125,7 +125,7 @@ export const dictionaries = {
     },
     hero: {
       coords: "OR Tambo · FAJS · 26.13°S, 28.24°E",
-      titleLine1: "كل طيار بدأ بحلم.",
+      titleLine1: "ادرس الطيران في جنوب أفريقيا.",
       titleLine2: "ابدأ حلمك.",
       subtitle:
         "نينو إديوكيشن تساعد الطلاب الدوليين على إيجاد ومقارنة والتقديم لأفضل مدارس الطيران في جنوب أفريقيا — دون أي تكلفة عليك.",
@@ -913,8 +913,8 @@ export const dictionaries = {
     },
     hero: {
       coords: "OR Tambo · FAJS · 26.13°S, 28.24°E",
-      titleLine1: "Every pilot started with a dream.",
-      titleLine2: "Start yours.",
+      titleLine1: "Pilot training in South Africa.",
+      titleLine2: "Start your dream.",
       subtitle:
         "Nino Education helps international students find, compare, and apply to the best flight schools in South Africa — at no cost to you.",
       ctaPrimary: "Find My School",

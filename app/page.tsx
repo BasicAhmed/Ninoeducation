@@ -118,6 +118,15 @@ export default async function Home() {
     // icon next to search results and in a knowledge panel. Needs a
     // stable absolute URL, not a relative path.
     logo: `${SITE_URL}/brand/nino-logo-schema.png`,
+    // Ties the brand's other profiles to this site, so a search for
+    // "Nino Education" can be resolved to one entity.
+    sameAs: ["https://www.instagram.com/nino.education"],
+    contactPoint: {
+      "@type": "ContactPoint",
+      contactType: "customer support",
+      telephone: `+${WHATSAPP_NUMBER}`,
+      availableLanguage: ["Arabic", "English"],
+    },
     description:
       lang === "en"
         ? "Free advisory service helping international students study aviation in South Africa: find, compare and apply to SACAA-approved flight schools."
