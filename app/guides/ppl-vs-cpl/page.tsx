@@ -117,11 +117,13 @@ export default async function PplVsCplPage() {
     : "This is the most common question every new student asks before even choosing a school. The difference isn't just in the name — it's in the cost, duration, and what you're allowed to do after graduating.";
   const related = lang === "ar"
     ? [
+        { title: "كم راتب الطيار؟ رواتب الطيارين 2026", href: "/guides/pilot-salary-and-jobs" },
         { title: "دراسة الطيران في جنوب أفريقيا: الدليل الشامل", href: "/guides/study-aviation-in-south-africa" },
         { title: "كم تستغرق مدة دراسة الطيران؟", href: "/guides/how-long-to-become-a-pilot" },
         { title: "كم تكلفة تعلم الطيران في جنوب أفريقيا؟", href: "/guides/flight-training-cost-south-africa" },
       ]
     : [
+        { title: "Pilot Salary 2026: What Pilots Earn", href: "/en/guides/pilot-salary-and-jobs" },
         { title: "Studying Aviation in South Africa: The Complete Guide", href: "/en/guides/study-aviation-in-south-africa" },
         { title: "How Long Does Aviation Training Take?", href: "/en/guides/how-long-to-become-a-pilot" },
         { title: "How Much Does Flight Training Cost in South Africa?", href: "/en/guides/flight-training-cost-south-africa" },

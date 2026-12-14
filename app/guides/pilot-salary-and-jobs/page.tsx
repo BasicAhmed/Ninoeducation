@@ -7,63 +7,157 @@ import type { Lang } from "@/lib/i18n/dictionaries";
 export const generateMetadata = () =>
   pageMetadata("/guides/pilot-salary-and-jobs", { type: "article" });
 
-const FAQ_ITEMS = {
+type Row = { market: string; fo: string; captain: string };
+
+// Reported monthly pay, gathered November–December 2026 from the
+// sources listed on the page. Only Emirates publishes an official
+// package; every other figure is a third-party estimate, and the page
+// says so.
+const TABLE: Record<Lang, Row[]> = {
   ar: [
-    { q: "هل يمكنني العمل في شركة طيران كبرى فور التخرج؟", a: "نادرًا جدًا. معظم شركات الطيران الكبرى تطلب حدًا أدنى من ساعات الطيران أعلى بكثير من الحد الأدنى القانوني لـCPL. المسار الشائع هو العمل أولًا كمدرب طيران أو في وظائف طيران أصغر لتجميع الساعات." },
-    { q: "كم راتب الطيار المبتدئ عادة؟", a: "يختلف الرقم بشكل كبير حسب الدولة، نوع الشركة، ونوع الطائرة، ولا يوجد رقم عالمي ثابت يمكن الوثوق به كحقيقة مطلقة. ننصح بالبحث عن أرقام محدثة لكل سوق تستهدفه تحديدًا (الخليج، مصر، جنوب أفريقيا نفسها) بدل الاعتماد على رقم عام." },
-    { q: "هل سوق الخليج فعلاً يحتاج طيارين جدد باستمرار؟", a: "قطاع الطيران في الخليج شهد نموًا كبيرًا في العقد الأخير مع توسع شركات الطيران الإقليمية، لكن الطلب الفعلي يتغير مع الوقت والظروف الاقتصادية. تابع إعلانات التوظيف الفعلية من الشركات المستهدفة بدل الاعتماد على انطباع عام ثابت." },
-    { q: "هل رخصة SACAA مقبولة لدى شركات الطيران في الخليج؟", a: "رخصة SACAA معتمدة من ICAO، لكن كثيرًا من الدول (بما فيها دول الخليج) تطلب إجراءات تحويل أو اعتماد محلي إضافي قبل قبول الرخصة الأجنبية رسميًا. تحقق من متطلبات هيئة الطيران المدني في بلدك المستهدف تحديدًا قبل التخرج." },
-    { q: "ما هي الخيارات غير شركات الطيران الكبرى؟", a: "التدريب كمدرب طيران، الطيران الخاص لشركات أو أفراد، طيران الشحن، والطيران الزراعي أو الخدمي في بعض الأسواق — كلها مسارات واقعية لتجميع الخبرة والساعات قبل أو بدلًا من التوجه لشركات الطيران التجارية الكبرى." },
+    { market: "طيران الإمارات (رسمي)", fo: "32,100 درهم", captain: "48,000 درهم" },
+    { market: "طيران الرياض", fo: "60,000 – 65,000 ريال", captain: "92,000 – 120,000 ريال" },
+    { market: "الخطوط السعودية", fo: "18,000 – 30,000 ريال", captain: "33,000 – 80,000 ريال" },
+    { market: "طيران ناس / طيران أديل", fo: "20,000 – 40,000 ريال", captain: "ضمن نفس النطاق حسب الأقدمية" },
+    { market: "جنوب أفريقيا", fo: "60,000 – 85,000 راند", captain: "130,000 – 180,000 راند" },
+    { market: "الهند (إنديغو)", fo: "1.8 – 3.5 لاك روبية", captain: "6 – 8 لاك روبية" },
   ],
   en: [
-    { q: "Can I work at a major airline right after graduating?", a: "Very rarely. Most major airlines require a minimum flight hour count much higher than the legal CPL minimum. The common path is working first as a flight instructor or in smaller aviation jobs to build up hours." },
-    { q: "What does an entry-level pilot typically earn?", a: "The number varies enormously by country, company type, and aircraft type, and there's no fixed global number that can be trusted as an absolute fact. We recommend researching up-to-date figures for the specific market you're targeting (the Gulf, Egypt, South Africa itself) instead of relying on a generic number." },
-    { q: "Does the Gulf market genuinely need new pilots continuously?", a: "The aviation sector in the Gulf saw significant growth in the last decade with regional airline expansion, but actual demand changes over time and with economic conditions. Follow actual hiring announcements from target companies instead of relying on a fixed general impression." },
-    { q: "Is a SACAA license accepted by Gulf airlines?", a: "A SACAA license is ICAO-accredited, but many countries (including Gulf states) require conversion procedures or additional local accreditation before formally accepting a foreign license. Check the specific civil aviation authority requirements in your target country before graduating." },
-    { q: "What are the options besides major airlines?", a: "Working as a flight instructor, private flying for companies or individuals, cargo flying, and agricultural or utility flying in some markets — all realistic paths to build experience and hours before or instead of heading to major commercial airlines." },
+    { market: "Emirates (official)", fo: "AED 32,100", captain: "AED 48,000" },
+    { market: "Riyadh Air", fo: "SAR 60,000 – 65,000", captain: "SAR 92,000 – 120,000" },
+    { market: "Saudia", fo: "SAR 18,000 – 30,000", captain: "SAR 33,000 – 80,000" },
+    { market: "flynas / flyadeal", fo: "SAR 20,000 – 40,000", captain: "Same band, by seniority" },
+    { market: "South Africa", fo: "R60,000 – 85,000", captain: "R130,000 – 180,000" },
+    { market: "India (IndiGo)", fo: "₹1.8 – 3.5 lakh", captain: "₹6 – 8 lakh" },
   ],
 };
+
+const SOURCES = [
+  { label: "Airmans Ground — Pilot salaries in the Gulf (Nov 2026)", href: "https://www.airmansground.com/pilot-salaries-gulf-region-middle-east" },
+  { label: "Crew Daily — Pilot salary in Saudi Arabia (updated Nov 2026)", href: "https://crewdaily.com/pilot-salary-in-saudi-arabia/" },
+  { label: "CalcMyPay — Pilot salary in South Africa (Aug 2026)", href: "https://calcmypay.co.za/blog-pilot-salary-sa" },
+  { label: "Airline Prep School — Pilot salary in India (Mar 2026)", href: "https://airlineprepschool.com/pilot-salary-in-india/" },
+];
+
+const FAQ_ITEMS = {
+  ar: [
+    { q: "كم راتب الطيار في الشهر؟", a: "يعتمد على الشركة والدولة والرتبة. في طيران الإمارات يبلغ الراتب الرسمي للطيار المساعد حوالي 32,100 درهم شهريًا والكابتن حوالي 48,000 درهم. في السعودية يتراوح راتب الطيار المساعد بين 18,000 و30,000 ريال في الخطوط السعودية، ويصل إلى 60,000 ريال أو أكثر في طيران الرياض حسب الأرقام المنشورة." },
+    { q: "كم راتب الطيار المبتدئ بعد رخصة CPL؟", a: "أقل بكثير من رواتب شركات الطيران الكبرى. أغلب الطيارين يبدأون كمدربي طيران أو في شركات صغيرة لتجميع الساعات، وفي جنوب أفريقيا مثلًا يتراوح راتب مدرب الطيران بين 15,000 و25,000 راند شهريًا تقريبًا. الراتب يقفز عند الانتقال لشركة طيران كطيار مساعد." },
+    { q: "كم راتب الكابتن الطيار؟", a: "الكابتن يحصل تقريبًا على ضعف الطيار المساعد أو أكثر. الأرقام المنشورة: حوالي 48,000 درهم في طيران الإمارات، و92,000 إلى 120,000 ريال في طيران الرياض، و130,000 إلى 180,000 راند في جنوب أفريقيا شهريًا." },
+    { q: "هل يمكنني العمل في شركة طيران كبرى فور التخرج؟", a: "نادرًا. معظم الشركات الكبرى تطلب ساعات طيران أعلى بكثير من الحد الأدنى لـ CPL، أو تقبل الخريجين فقط عبر برامج Cadet خاصة. المسار الشائع هو تجميع الساعات أولًا." },
+    { q: "هل رخصة SACAA مقبولة لدى شركات الطيران في الخليج؟", a: "رخصة SACAA معتمدة وفق معايير ICAO، لكن دول الخليج تطلب عادة تحويل الرخصة أو اعتمادها محليًا (مثل GCAA في الإمارات أو GACA في السعودية). تحقق من متطلبات بلدك المستهدف قبل التخرج." },
+  ],
+  en: [
+    { q: "How much does a pilot earn per month?", a: "It depends on the airline, country and rank. Emirates publishes about AED 32,100 a month for a first officer and AED 48,000 for a captain. In Saudi Arabia, Saudia first officers are reported at SAR 18,000–30,000, while Riyadh Air is reported at SAR 60,000 or more." },
+    { q: "What does a new pilot earn after a CPL?", a: "Much less than airline pay. Most new CPL holders start as flight instructors or with small operators to build hours. In South Africa, instructors earn roughly R15,000–25,000 a month. Pay jumps once you join an airline as a first officer." },
+    { q: "How much does an airline captain earn?", a: "Roughly double a first officer or more. Reported figures: about AED 48,000 at Emirates, SAR 92,000–120,000 at Riyadh Air, and R130,000–180,000 in South Africa, per month." },
+    { q: "Can I work at a major airline right after graduating?", a: "Rarely. Most major airlines want far more hours than the CPL minimum, or take new graduates only through cadet programmes. The usual path is to build hours first." },
+    { q: "Is a SACAA licence accepted by Gulf airlines?", a: "A SACAA licence meets ICAO standards, but Gulf states usually require conversion or local validation (GCAA in the UAE, GACA in Saudi Arabia). Check your target country's rules before you graduate." },
+  ],
+};
+
+function SalaryTable({ lang }: { lang: Lang }) {
+  const ar = lang === "ar";
+  return (
+    <div className="mt-4 overflow-x-auto rounded-xl border border-nino-line">
+      <table className="w-full min-w-[480px] text-sm">
+        <thead className="bg-nino-cream text-start">
+          <tr>
+            <th className="p-3 text-start">{ar ? "الشركة / السوق" : "Airline / market"}</th>
+            <th className="p-3 text-start">{ar ? "طيار مساعد (شهريًا)" : "First officer (monthly)"}</th>
+            <th className="p-3 text-start">{ar ? "كابتن (شهريًا)" : "Captain (monthly)"}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {TABLE[lang].map((r) => (
+            <tr key={r.market} className="border-t border-nino-line">
+              <td className="p-3 font-medium">{r.market}</td>
+              <td className="p-3">{r.fo}</td>
+              <td className="p-3">{r.captain}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function Sources({ lang }: { lang: Lang }) {
+  return (
+    <section id="sources">
+      <h2 className="font-display text-2xl text-nino-ink">{lang === "ar" ? "مصادر الأرقام" : "Where these numbers come from"}</h2>
+      <p className="mt-3 text-sm">
+        {lang === "ar"
+          ? "رقم طيران الإمارات منشور رسميًا من الشركة. باقي الأرقام تقديرات منشورة من مصادر مستقلة وقد تختلف حسب الأسطول والأقدمية والبدلات. آخر مراجعة: ديسمبر 2026."
+          : "The Emirates figure is the airline's published package. All other figures are third-party estimates and vary with fleet, seniority and allowances. Last reviewed: December 2026."}
+      </p>
+      <ul className="mt-3 list-inside list-disc space-y-1 text-sm">
+        {SOURCES.map((s) => (
+          <li key={s.href}>
+            <a href={s.href} target="_blank" rel="noopener nofollow" className="text-nino-orange hover:underline">{s.label}</a>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
 
 function ArabicContent() {
   return (
     <>
-      <section id="honest-note">
-        <h2 className="font-display text-2xl text-nino-ink">ملاحظة صريحة قبل أن نبدأ</h2>
-        <p className="mt-3">أرقام الرواتب في مجال الطيران تختلف بشكل كبير جدًا حسب الدولة، الشركة، نوع الطائرة، ومستوى الخبرة — ولا توجد جهة يمكنها إعطاءك رقمًا ثابتًا موثوقًا بنسبة 100%. أي موقع يعطيك رقمًا دقيقًا وثابتًا كوعد مؤكد يستحق الشك فيه. هذا الدليل يعطيك إطارًا واقعيًا للتفكير، وليس أرقامًا نهائية.</p>
+      <section id="quick-answer">
+        <h2 className="font-display text-2xl text-nino-ink">كم راتب الطيار؟ الإجابة السريعة</h2>
+        <p className="mt-3">راتب الطيار يعتمد على ثلاثة أشياء: الشركة، الدولة، والرتبة (طيار مساعد أو كابتن). هذه أحدث رواتب الطيارين الشهرية المنشورة في الأسواق التي يعمل فيها أغلب خريجي مدارس الطيران في جنوب أفريقيا:</p>
+        <SalaryTable lang="ar" />
+        <p className="mt-3 text-sm text-nino-ink/60">الأرقام تقريبية وقبل أو بعد البدلات حسب المصدر. التفاصيل في قسم المصادر أسفل الصفحة.</p>
+      </section>
+
+      <section id="gulf">
+        <h2 className="font-display text-2xl text-nino-ink">رواتب الطيارين في الخليج</h2>
+        <p className="mt-3"><strong>الإمارات:</strong> طيران الإمارات تنشر باقتها رسميًا: حوالي 32,100 درهم شهريًا للطيار المساعد و48,000 درهم للكابتن، معفاة من الضرائب، على أساس متوسط 85 ساعة طيران شهريًا، مع بدلات سكن وتعليم.</p>
+        <p className="mt-3"><strong>السعودية:</strong> راتب الطيار في الخطوط السعودية يبدأ تقريبًا من 18,000 إلى 30,000 ريال للطيار المساعد، ويصل إلى 80,000 ريال أو أكثر للكابتن الأقدم. طيران الرياض الجديدة تعرض الأعلى في المنطقة حسب الأرقام المنشورة: 60,000 إلى 65,000 ريال للطيار المساعد، و92,000 إلى 120,000 ريال للكابتن. طيران ناس وطيران أديل في حدود 20,000 إلى 40,000 ريال.</p>
+      </section>
+
+      <section id="beginner">
+        <h2 className="font-display text-2xl text-nino-ink">كم راتب الطيار المبتدئ؟</h2>
+        <p className="mt-3">هنا الصراحة مهمة: الأرقام أعلاه لطيارين يعملون في شركات طيران. خريج CPL الجديد يبدأ عادة كمدرب طيران أو في شركة طيران صغيرة لتجميع الساعات. في جنوب أفريقيا يتراوح راتب مدرب الطيران بين 15,000 و25,000 راند شهريًا تقريبًا، والطيار المساعد المبتدئ في شركة طيران بين 35,000 و50,000 راند.</p>
+        <p className="mt-3">الاستثناء هو برامج Cadet في شركات مثل الإمارات والسعودية وطيران الرياض، التي توظف خريجين جدد وتكمل تدريبهم. القبول فيها تنافسي.</p>
       </section>
 
       <section id="typical-path">
-        <h2 className="font-display text-2xl text-nino-ink">المسار المهني النموذجي</h2>
+        <h2 className="font-display text-2xl text-nino-ink">المسار المهني والراتب خطوة بخطوة</h2>
         <ul className="mt-3 list-inside list-disc space-y-2">
-          <li><strong>مباشرة بعد CPL:</strong> غالبًا العمل كمدرب طيران لتجميع ساعات إضافية، أو وظائف طيران صغيرة محلية.</li>
-          <li><strong>بعد تجميع خبرة (عادة 500-1500 ساعة حسب الشركة):</strong> التقديم على شركات طيران إقليمية أو صغيرة.</li>
-          <li><strong>مع خبرة أكبر:</strong> فرص أوسع في شركات الطيران الكبرى، مع تدرج في نوع الطائرة والمنصب (طيار مساعد ثم قائد طائرة).</li>
+          <li><strong>بعد CPL مباشرة:</strong> مدرب طيران أو طيران صغير لتجميع الساعات.</li>
+          <li><strong>بعد 500 إلى 1500 ساعة:</strong> طيار مساعد في شركة إقليمية أو منخفضة التكلفة.</li>
+          <li><strong>مع الخبرة:</strong> شركات الطيران الكبرى، ثم الترقية إلى كابتن، وهنا يتضاعف الراتب تقريبًا.</li>
         </ul>
       </section>
 
       <section id="what-affects-pay">
-        <h2 className="font-display text-2xl text-nino-ink">ما الذي يؤثر فعليًا على الراتب؟</h2>
+        <h2 className="font-display text-2xl text-nino-ink">ما الذي يحدد راتب الطيار؟</h2>
         <ul className="mt-3 list-inside list-disc space-y-2">
-          <li><strong>عدد ساعات الطيران المتراكمة:</strong> العامل الأكبر تأثيرًا في معظم الأسواق.</li>
-          <li><strong>نوع الشركة والطائرة:</strong> شركات الطيران الكبرى وطائرات الجسم العريض عادة أعلى أجرًا من الطيران الإقليمي الصغير.</li>
-          <li><strong>الدولة وسوق العمل المحلي:</strong> الطلب والعرض يختلفان بشكل كبير بين الأسواق ومع الوقت.</li>
-          <li><strong>المنصب:</strong> طيار مساعد (First Officer) مقابل قائد طائرة (Captain) — فرق كبير في الأجر مرتبط بالخبرة والأقدمية.</li>
+          <li><strong>ساعات الطيران:</strong> أكبر عامل في التوظيف والراتب.</li>
+          <li><strong>الرتبة:</strong> الكابتن يحصل تقريبًا على ضعف الطيار المساعد.</li>
+          <li><strong>نوع الطائرة:</strong> الطائرات عريضة البدن أعلى أجرًا من الضيقة.</li>
+          <li><strong>الدولة:</strong> رواتب الخليج معفاة من الضرائب، وهذا يرفع صافي الدخل بشكل كبير.</li>
         </ul>
       </section>
 
       <section id="how-to-improve-chances">
-        <h2 className="font-display text-2xl text-nino-ink">كيف تحسّن فرصك الفعلية؟</h2>
+        <h2 className="font-display text-2xl text-nino-ink">كيف تصل لهذه الرواتب أسرع؟</h2>
         <p className="mt-3">
-          ركّز على ما تتحكم فيه فعليًا: اختر مدرسة معتمدة وموثوقة (راجع{" "}<Link href="/guides/how-to-choose-a-flight-school" className="text-nino-orange hover:underline">دليل اختيار المدرسة</Link>)، أكمل تصنيفات إضافية مطلوبة لسوق العمل (IR، ME)، وابدأ بتجميع ساعات حقيقية فور التخرج بدل الانتظار للفرصة &quot;المثالية&quot;. الاستمرارية في التراكم أهم من انتظار قفزة سريعة.
+          اختر مدرسة معتمدة وموثوقة (راجع{" "}<Link href="/guides/how-to-choose-a-flight-school" className="text-nino-orange hover:underline">دليل اختيار مدرسة الطيران</Link>)، أضف تصنيفات IR و ME المطلوبة في سوق العمل، وابدأ تجميع الساعات فور التخرج. ولمعرفة كم ستستثمر للوصول لهذا الراتب، راجع{" "}<Link href="/guides/flight-training-cost-south-africa" className="text-nino-orange hover:underline">تكلفة دراسة الطيران في جنوب أفريقيا</Link>.
         </p>
       </section>
 
       <section id="start">
-        <h2 className="font-display text-2xl text-nino-ink">أول خطوة نحو هذا المسار</h2>
+        <h2 className="font-display text-2xl text-nino-ink">أول خطوة</h2>
         <p className="mt-3">
-          كل هذا يبدأ باختيار مدرسة مناسبة والحصول على رخصتك الأولى.{" "}<Link href="/apply" className="text-nino-orange hover:underline">قدّم طلبك المجاني اليوم</Link>{" "}لتبدأ رحلتك نحو هذا المسار المهني.
+          كل هذا يبدأ برخصتك الأولى.{" "}<Link href="/apply" className="text-nino-orange hover:underline">قدّم طلبك المجاني اليوم</Link>{" "}ونرشح لك المدرسة المناسبة لميزانيتك.
         </p>
       </section>
+
+      <Sources lang="ar" />
     </>
   );
 }
@@ -71,43 +165,59 @@ function ArabicContent() {
 function EnglishContent() {
   return (
     <>
-      <section id="honest-note">
-        <h2 className="font-display text-2xl text-nino-ink">A Frank Note Before We Start</h2>
-        <p className="mt-3">Aviation salary figures vary enormously by country, company, aircraft type, and experience level — no source can give you a 100% trustworthy fixed number. Any site that gives you a precise, fixed number as a guaranteed promise deserves suspicion. This guide gives you a realistic framework for thinking, not final figures.</p>
+      <section id="quick-answer">
+        <h2 className="font-display text-2xl text-nino-ink">How Much Do Pilots Earn? The Quick Answer</h2>
+        <p className="mt-3">Pilot salary depends on three things: the airline, the country and the rank (first officer or captain). These are the latest published monthly figures for the markets most South African flight school graduates aim for:</p>
+        <SalaryTable lang="en" />
+        <p className="mt-3 text-sm text-nino-ink/60">Figures are approximate; some include allowances and some don&apos;t. Details in the sources section below.</p>
+      </section>
+
+      <section id="gulf">
+        <h2 className="font-display text-2xl text-nino-ink">Pilot Salaries in the Gulf</h2>
+        <p className="mt-3"><strong>UAE:</strong> Emirates publishes its package: about AED 32,100 a month for a first officer and AED 48,000 for a captain, tax-free, based on an average of 85 flying hours a month, plus housing and education allowances.</p>
+        <p className="mt-3"><strong>Saudi Arabia:</strong> Saudia first officers are reported at SAR 18,000–30,000 a month, rising to SAR 80,000 or more for senior captains. Riyadh Air reports the highest pay in the region: SAR 60,000–65,000 for first officers and SAR 92,000–120,000 for captains. flynas and flyadeal sit around SAR 20,000–40,000.</p>
+      </section>
+
+      <section id="beginner">
+        <h2 className="font-display text-2xl text-nino-ink">What Does a New Pilot Earn?</h2>
+        <p className="mt-3">To be straight with you: the figures above are for airline pilots. A new CPL holder usually starts as a flight instructor or with a small operator to build hours. In South Africa, instructors earn roughly R15,000–25,000 a month, and junior airline first officers R35,000–50,000.</p>
+        <p className="mt-3">The exception is cadet programmes at airlines like Emirates, Saudia and Riyadh Air, which hire new graduates and finish their training. Entry is competitive.</p>
       </section>
 
       <section id="typical-path">
-        <h2 className="font-display text-2xl text-nino-ink">The Typical Career Path</h2>
+        <h2 className="font-display text-2xl text-nino-ink">Career Path and Pay, Step by Step</h2>
         <ul className="mt-3 list-inside list-disc space-y-2">
-          <li><strong>Right after the CPL:</strong> Usually working as a flight instructor to build additional hours, or small local aviation jobs.</li>
-          <li><strong>After building experience (usually 500-1500 hours depending on the company):</strong> Applying to regional or smaller airlines.</li>
-          <li><strong>With more experience:</strong> Broader opportunities at major airlines, with progression in aircraft type and position (First Officer, then Captain).</li>
+          <li><strong>Right after the CPL:</strong> instructing or small operators, building hours.</li>
+          <li><strong>After 500–1,500 hours:</strong> first officer at a regional or low-cost airline.</li>
+          <li><strong>With experience:</strong> major airlines, then command, where pay roughly doubles.</li>
         </ul>
       </section>
 
       <section id="what-affects-pay">
-        <h2 className="font-display text-2xl text-nino-ink">What Actually Affects Salary?</h2>
+        <h2 className="font-display text-2xl text-nino-ink">What Decides a Pilot&apos;s Salary?</h2>
         <ul className="mt-3 list-inside list-disc space-y-2">
-          <li><strong>Accumulated flight hours:</strong> The most influential factor in most markets.</li>
-          <li><strong>Company and aircraft type:</strong> Major airlines and wide-body aircraft usually pay more than small regional flying.</li>
-          <li><strong>Country and local job market:</strong> Supply and demand vary significantly between markets and over time.</li>
-          <li><strong>Position:</strong> First Officer versus Captain — a large pay difference tied to experience and seniority.</li>
+          <li><strong>Flight hours:</strong> the biggest factor in hiring and pay.</li>
+          <li><strong>Rank:</strong> captains earn roughly double a first officer.</li>
+          <li><strong>Aircraft:</strong> wide-body pays more than narrow-body.</li>
+          <li><strong>Country:</strong> Gulf salaries are tax-free, which lifts take-home pay a lot.</li>
         </ul>
       </section>
 
       <section id="how-to-improve-chances">
-        <h2 className="font-display text-2xl text-nino-ink">How Do You Actually Improve Your Chances?</h2>
+        <h2 className="font-display text-2xl text-nino-ink">How to Get There Faster</h2>
         <p className="mt-3">
-          Focus on what you actually control: choose an accredited, trustworthy school (see the{" "}<Link href="/en/guides/how-to-choose-a-flight-school" className="text-nino-orange hover:underline">school-choosing guide</Link>), complete additional ratings the job market requires (IR, ME), and start building real hours right after graduating instead of waiting for the &quot;perfect&quot; opportunity. Consistent accumulation matters more than waiting for a quick leap.
+          Pick an approved, trustworthy school (see{" "}<Link href="/en/guides/how-to-choose-a-flight-school" className="text-nino-orange hover:underline">how to choose a flight school</Link>), add the IR and ME ratings employers want, and start building hours the day you graduate. To see what it costs to get there, read{" "}<Link href="/en/guides/flight-training-cost-south-africa" className="text-nino-orange hover:underline">pilot training cost in South Africa</Link>.
         </p>
       </section>
 
       <section id="start">
-        <h2 className="font-display text-2xl text-nino-ink">The First Step Toward This Path</h2>
+        <h2 className="font-display text-2xl text-nino-ink">The First Step</h2>
         <p className="mt-3">
-          All of this starts with choosing the right school and getting your first license.{" "}<Link href="/en/apply" className="text-nino-orange hover:underline">Submit your free application today</Link>{" "}to start your journey toward this career path.
+          It all starts with your first licence.{" "}<Link href="/en/apply" className="text-nino-orange hover:underline">Submit your free application today</Link>{" "}and we&apos;ll match you to a school that fits your budget.
         </p>
       </section>
+
+      <Sources lang="en" />
     </>
   );
 }
@@ -115,10 +225,10 @@ function EnglishContent() {
 export default async function JobsSalaryGuidePage() {
   const lang: Lang = await getLang();
   const kicker = lang === "ar" ? "بعد التخرج" : "After Graduation";
-  const title = lang === "ar" ? "فرص العمل ورواتب الطيارين: نظرة واقعية" : "Pilot Jobs and Salaries: A Realistic Look";
+  const title = lang === "ar" ? "كم راتب الطيار؟ رواتب الطيارين في 2026" : "Pilot Salary in 2026: What Pilots Really Earn";
   const intro = lang === "ar"
-    ? "هذا القسم الأكثر عرضة للمبالغة التسويقية في أي موقع طيران. إليك نظرة واقعية بدون أرقام مضخّمة أو وعود لا يمكن ضمانها."
-    : "This is the section most prone to marketing exaggeration on any aviation website. Here's a realistic look without inflated numbers or promises that can't be guaranteed.";
+    ? "راتب الطيار المساعد في طيران الإمارات حوالي 32,100 درهم شهريًا والكابتن 48,000 درهم. هذه رواتب الطيارين في الخليج وجنوب أفريقيا والهند بالأرقام، مع صراحة عن راتب الطيار المبتدئ."
+    : "An Emirates first officer earns about AED 32,100 a month and a captain AED 48,000. Here is pilot pay across the Gulf, South Africa and India in numbers, plus an honest look at what new pilots earn.";
   const related = lang === "ar"
     ? [
         { title: "كم تستغرق دراسة الطيران حتى الاحتراف؟", href: "/guides/how-long-to-become-a-pilot" },

@@ -39,12 +39,12 @@ export const SEO_PAGES = {
   },
   "/schools": {
     ar: {
-      title: "أفضل مدارس الطيران في جنوب أفريقيا 2026: الأسعار والمقارنة",
+      title: "أفضل 10 مدارس طيران في جنوب أفريقيا وأسعارها 2026",
       description:
         "قائمة مدارس الطيران المعتمدة من SACAA في جنوب أفريقيا مع أسعار PPL و CPL، مدة الدراسة، الأسطول والموقع. قارن واختر المدرسة المناسبة لميزانيتك مجانًا.",
     },
     en: {
-      title: "Best Flight Schools in South Africa 2026: Prices Compared",
+      title: "Top 10 Flight Schools in South Africa & Their Fees (2026)",
       description:
         "SACAA-approved flight schools in South Africa with PPL and CPL prices, course length, fleet and location. Compare and shortlist the right school for your budget, free.",
     },
@@ -186,7 +186,7 @@ export const SEO_PAGES = {
         "الدليل الشامل لدراسة الطيران في جنوب أفريقيا للطلاب العرب والدوليين: التكلفة، شروط القبول، المدة، التأشيرة، وأفضل مدارس الطيران.",
     },
     en: {
-      title: "Study Aviation in South Africa 2026: Cost, Requirements, Duration",
+      title: "Pilot Training in South Africa for International Students (2026)",
       description:
         "The complete guide to pilot training in South Africa for international students: cost, entry requirements, duration, visa and the best flight schools.",
     },
@@ -253,12 +253,12 @@ export const SEO_PAGES = {
   },
   "/guides/how-long-to-become-a-pilot": {
     ar: {
-      title: "كم سنة دراسة الطيران؟ مدة الحصول على رخصة CPL",
+      title: "كم سنة دراسة الطيران؟ مدة دراسة الطيران حتى رخصة CPL",
       description:
-        "كم تستغرق دراسة الطيران في جنوب أفريقيا؟ جدول زمني واقعي من أول يوم تدريب حتى رخصة الطيار التجاري CPL.",
+        "كم مدة دراسة الطيران؟ من 12 إلى 18 شهرًا في الغالب. جدول زمني واقعي من أول يوم تدريب حتى رخصة الطيار التجاري CPL، وما الذي يطيل المدة.",
     },
     en: {
-      title: "How Long Does It Take to Become a Pilot? CPL Timeline",
+      title: "How Long Does Pilot Training Take? 12–18 Months to a CPL",
       description:
         "How long pilot training takes in South Africa: a realistic timeline from your first lesson to a Commercial Pilot Licence.",
     },
@@ -313,14 +313,14 @@ export const SEO_PAGES = {
   },
   "/guides/pilot-salary-and-jobs": {
     ar: {
-      title: "رواتب الطيارين وفرص العمل بعد رخصة CPL",
+      title: "كم راتب الطيار؟ رواتب الطيارين 2026 في الخليج وجنوب أفريقيا والهند",
       description:
-        "كم راتب الطيار بعد التخرج؟ نظرة واقعية على فرص العمل بعد رخصة CPL: من أين تبدأ، وكيف يتطور الراتب مع الخبرة.",
+        "راتب الطيار المساعد والكابتن في طيران الإمارات، السعودية، طيران الرياض، جنوب أفريقيا والهند بالأرقام، وكم يكسب الطيار المبتدئ بعد رخصة CPL.",
     },
     en: {
-      title: "Pilot Salary and Jobs After a CPL: What to Expect",
+      title: "Pilot Salary 2026: First Officer & Captain Pay by Country",
       description:
-        "How much do pilots earn after graduating? A realistic look at jobs after a CPL: where you start and how salary grows with hours.",
+        "How much do pilots earn? First officer and captain pay at Emirates, Saudia, Riyadh Air, South African and Indian airlines, and what a new CPL holder earns.",
     },
   },
 } satisfies Record<string, Page>;
@@ -402,8 +402,8 @@ export function schoolMetadata(s: SchoolFull & { slug: string; heroImageUrl?: st
     path: `/schools/${s.slug}`,
     lang,
     title: en
-      ? `${name}: Fees, Courses & Reviews | ${cityEn ? `${cityEn} ` : ""}Flight School`
-      : `${name}: الرسوم والدورات والتقييم | مدرسة طيران في ${s.city}`,
+      ? `${name} Fees 2026: Courses & Prices | ${cityEn ? `${cityEn} ` : ""}Flight School`
+      : `رسوم ${name} 2026: الأسعار والدورات | مدرسة طيران في ${s.city}`,
     description: en
       ? `${name}: ${schoolShortEn(s)} Compare it with other South African flight schools and apply free.`
       : `${s.shortDescriptionAr} الأسعار من ${usd(s.priceMinUsd)} إلى ${usd(s.priceMaxUsd)}. قارنها مع مدارس الطيران الأخرى وقدّم مجانًا.`,

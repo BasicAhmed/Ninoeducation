@@ -79,10 +79,10 @@ export const GUIDES: GuideMeta[] = [
   },
   {
     href: "/guides/pilot-salary-and-jobs",
-    titleAr: "فرص العمل ورواتب الطيارين: نظرة واقعية",
-    titleEn: "Pilot Jobs and Salaries: A Realistic Look",
-    descriptionAr: "بدون أرقام مضخّمة — المسار المهني الحقيقي وما يؤثر على راتبك.",
-    descriptionEn: "Without inflated numbers — the real career path and what affects your salary.",
+    titleAr: "كم راتب الطيار؟ رواتب الطيارين 2026",
+    titleEn: "Pilot Salary 2026: What Pilots Really Earn",
+    descriptionAr: "رواتب الطيار المساعد والكابتن في الإمارات والسعودية وجنوب أفريقيا والهند، وراتب الطيار المبتدئ.",
+    descriptionEn: "First officer and captain pay in the UAE, Saudi Arabia, South Africa and India, and what new pilots earn.",
   },
   {
     href: "/guides/why-is-flight-training-expensive",

@@ -111,17 +111,19 @@ function EnglishContent() {
 export default async function TimelineGuidePage() {
   const lang: Lang = await getLang();
   const kicker = lang === "ar" ? "الجدول الزمني الواقعي" : "The Realistic Timeline";
-  const title = lang === "ar" ? "كم تستغرق دراسة الطيران حتى الاحتراف؟" : "How Long Does It Take to Become a Professional Pilot?";
+  const title = lang === "ar" ? "كم سنة دراسة الطيران؟ مدة دراسة الطيران حتى رخصة CPL" : "How Long Does Pilot Training Take?";
   const intro = lang === "ar"
-    ? "الإجابة القصيرة: من 12 إلى 18 شهرًا في الغالب. لكن الإجابة الحقيقية تعتمد على عوامل يستحق كل طالب معرفتها قبل التخطيط لرحلته."
+    ? "الإجابة القصيرة: مدة دراسة الطيران من الصفر حتى رخصة الطيار التجاري CPL هي من 12 إلى 18 شهرًا في الغالب، أي سنة إلى سنة ونصف. لكن الإجابة الحقيقية تعتمد على عوامل يستحق كل طالب معرفتها قبل التخطيط لرحلته."
     : "The short answer: usually 12 to 18 months. But the real answer depends on factors every student should know before planning their journey.";
   const related = lang === "ar"
     ? [
+        { title: "كم راتب الطيار؟ رواتب الطيارين 2026", href: "/guides/pilot-salary-and-jobs" },
         { title: "الفرق بين PPL و CPL", href: "/guides/ppl-vs-cpl" },
         { title: "كم تكلفة تعلم الطيران في جنوب أفريقيا؟", href: "/guides/flight-training-cost-south-africa" },
         { title: "دراسة الطيران في جنوب أفريقيا: الدليل الشامل", href: "/guides/study-aviation-in-south-africa" },
       ]
     : [
+        { title: "Pilot Salary 2026: What Pilots Earn", href: "/en/guides/pilot-salary-and-jobs" },
         { title: "PPL vs CPL", href: "/en/guides/ppl-vs-cpl" },
         { title: "How Much Does Flight Training Cost in South Africa?", href: "/en/guides/flight-training-cost-south-africa" },
         { title: "Studying Aviation in South Africa: The Complete Guide", href: "/en/guides/study-aviation-in-south-africa" },

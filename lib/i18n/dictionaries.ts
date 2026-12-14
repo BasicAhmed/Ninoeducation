@@ -347,7 +347,7 @@ export const dictionaries = {
       officialWebsite: "الموقع الرسمي للمدرسة",
     },
     schoolsPage: {
-      title: "مدارس الطيران",
+      title: "أفضل مدارس الطيران في جنوب أفريقيا وأسعارها",
       resultsSuffix: "مدرسة متاحة حسب المعايير الحالية. جميع الأسعار تقديرية وقابلة للتحديث من المدرسة.",
       allProvinces: "كل المقاطعات",
       searchPlaceholder: "ابحث باسم المدرسة أو المدينة...",
@@ -1135,7 +1135,7 @@ export const dictionaries = {
       officialWebsite: "School's Official Website",
     },
     schoolsPage: {
-      title: "Flight Schools",
+      title: "Best Flight Schools in South Africa & Their Fees",
       resultsSuffix: "schools match your current criteria. All prices are estimates and subject to update by the school.",
       allProvinces: "All Provinces",
       searchPlaceholder: "Search by school name or city...",

@@ -146,11 +146,13 @@ export default async function CostGuidePage() {
 
   const related = lang === "ar"
     ? [
+        { title: "كم راتب الطيار؟ رواتب الطيارين 2026", href: "/guides/pilot-salary-and-jobs" },
         { title: "هل تعلّم الطيران غالي فعلاً؟ ولماذا؟", href: "/guides/why-is-flight-training-expensive" },
         { title: "الفرق بين PPL و CPL", href: "/guides/ppl-vs-cpl" },
         { title: "التأشيرة الدراسية لجنوب أفريقيا", href: "/guides/south-africa-study-visa" },
       ]
     : [
+        { title: "Pilot Salary 2026: What Pilots Earn", href: "/en/guides/pilot-salary-and-jobs" },
         { title: "Is Flight Training Really Expensive? And Why?", href: "/en/guides/why-is-flight-training-expensive" },
         { title: "PPL vs CPL", href: "/en/guides/ppl-vs-cpl" },
         { title: "South Africa's Study Visa", href: "/en/guides/south-africa-study-visa" },
