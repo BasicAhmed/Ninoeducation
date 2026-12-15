@@ -23,6 +23,9 @@ export type StudentProfile = {
   cityPref?: string; // landing-data city slug or "any"
   accommodationNeeded?: boolean;
   parentInvolved?: boolean;
+  parentName?: string;
+  parentEmail?: string; // gets every journey update too
+  parentWhatsapp?: string;
   passportVerified?: boolean;
   notes?: string;
 };
@@ -32,7 +35,7 @@ export type Readiness = { score: number; tier: "hot" | "warm" | "cold"; parts: S
 
 const KEYS: (keyof StudentProfile)[] = [
   "name", "email", "whatsapp", "country", "age", "licenceGoal", "currentLevel", "budgetUsd", "funding",
-  "english", "medical", "startMonths", "cityPref", "accommodationNeeded", "parentInvolved", "notes",
+  "english", "medical", "startMonths", "cityPref", "accommodationNeeded", "parentInvolved", "parentName", "parentEmail", "parentWhatsapp", "notes",
 ];
 
 /** Merge model-supplied fields into the profile, dropping anything malformed. */
@@ -55,14 +58,16 @@ export function mergeProfile(current: StudentProfile, input: Record<string, unkn
       case "parentInvolved":
         next[key] = Boolean(v);
         break;
-      case "email": {
+      case "email":
+      case "parentEmail": {
         const s = String(v).trim().toLowerCase();
-        if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s)) next.email = s;
+        if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s)) next[key] = s;
         break;
       }
-      case "whatsapp": {
+      case "whatsapp":
+      case "parentWhatsapp": {
         const s = String(v).replace(/[^\d+]/g, "");
-        if (s.replace(/\D/g, "").length >= 7) next.whatsapp = s.startsWith("+") ? s : `+${s}`;
+        if (s.replace(/\D/g, "").length >= 7) next[key] = s.startsWith("+") ? s : `+${s}`;
         break;
       }
       default:

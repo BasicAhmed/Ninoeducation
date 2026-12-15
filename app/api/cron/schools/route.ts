@@ -5,6 +5,7 @@ import { sendAdminDigest, sendMonthlyReports, sendStaleInfoRequests } from "@/li
 import { previousMonth } from "@/lib/school-ops/signals";
 import { enrichSchool } from "@/lib/school-ops/enrich";
 import { deliverPendingReferrals } from "@/lib/advisor/referrals";
+import { invoiceReminders } from "@/lib/advisor/invoices";
 import { referrals } from "@/db/schema";
 
 // Daily school operations (Vercel Cron, see vercel.json):
@@ -34,6 +35,7 @@ export async function GET(req: Request) {
   let delivered = 0;
   for (const w of waiting) delivered += await deliverPendingReferrals(w.schoolId).catch(() => 0);
   out.pendingDelivered = delivered;
+  out.invoiceReminders = await invoiceReminders().catch((e) => String(e));
 
   if (process.env.ANTHROPIC_API_KEY && Date.now() - started < 8_000) {
     const [next] = await db

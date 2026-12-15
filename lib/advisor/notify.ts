@@ -113,6 +113,23 @@ export async function notifyStudent(
         attachments: x.attachments,
       });
     }
+    // Parents get the same journey updates, framed for them.
+    if (p.parentEmail && p.parentEmail !== p.email && ev !== "school_viewed") {
+      await sendEmail({
+        to: p.parentEmail,
+        subject: lang === "ar" ? `تحديث عن رحلة ${first}: ${c.title}` : `Update on ${first}'s pilot journey: ${c.title}`,
+        react: StudentNoticeEmail({
+          lang,
+          title: lang === "ar" ? `${first}: ${c.title}` : `${first}: ${c.title}`,
+          body:
+            (lang === "ar"
+              ? `${p.parentName ? `أهلًا ${p.parentName}، ` : ""}هذا تحديث تلقائي عن رحلة ${first} لدراسة الطيران مع نينو إديوكيشن:\n\n`
+              : `${p.parentName ? `Hello ${p.parentName}, ` : ""}here is an automatic update on ${first}'s pilot training journey with Nino Education:\n\n`) + c.body,
+          ctaUrl: `${SITE_URL}/plan/${planId}`,
+          ctaLabel: lang === "ar" ? "افتح خطة الطيار" : "Open the Pilot Plan",
+        }),
+      }).catch(() => {});
+    }
   } catch (err) {
     console.error(`[notify] ${ev} failed:`, err);
   }
@@ -127,4 +144,25 @@ export async function planUpdates(applicationId: string | null) {
     .where(and(eq(applicationEvents.applicationId, applicationId), like(applicationEvents.type, "notice:%")))
     .orderBy(desc(applicationEvents.createdAt))
     .limit(20);
+}
+
+/** A one-off message on the student's timeline + email (and parent). */
+export async function notifyCustom(planId: string, msg: { ar: { title: string; body: string }; en: { title: string; body: string } }, type = "notice:custom") {
+  try {
+    const [plan] = await db.select().from(pilotPlans).where(eq(pilotPlans.id, planId)).limit(1);
+    if (!plan) return;
+    const lang = plan.lang === "en" ? "en" : "ar";
+    const c = msg[lang];
+    const p = plan.profile as StudentProfile;
+    if (plan.applicationId)
+      await db.insert(applicationEvents).values({ id: randomUUID(), applicationId: plan.applicationId, type, message: `${c.title} — ${c.body}`, createdAt: new Date().toISOString() });
+    for (const to of [p.email, p.parentEmail !== p.email ? p.parentEmail : undefined].filter(Boolean) as string[])
+      await sendEmail({
+        to,
+        subject: c.title,
+        react: StudentNoticeEmail({ lang, title: c.title, body: c.body, ctaUrl: `${SITE_URL}/plan/${planId}`, ctaLabel: lang === "ar" ? "افتح الخطة" : "Open the plan" }),
+      }).catch(() => {});
+  } catch (err) {
+    console.error("[notify] custom failed:", err);
+  }
 }

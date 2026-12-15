@@ -4,6 +4,7 @@ import { IBM_Plex_Sans_Arabic, Inter } from "next/font/google";
 import "./globals.css";
 import { MobileCTA } from "@/components/MobileCTA";
 import { AdvisorWidget } from "@/components/advisor/AdvisorWidget";
+import { SiteBeacon } from "@/components/SiteBeacon";
 import { MotionEffects } from "@/components/motion/MotionEffects";
 import { SITE_URL } from "@/lib/constants";
 import { getLang } from "@/lib/i18n/get-lang";
@@ -56,6 +57,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
         {children}
         <MobileCTA lang={lang} advisor={advisorOn} />
         {advisorOn && <AdvisorWidget lang={lang} />}
+        <SiteBeacon lang={lang} />
         <Analytics />
         <MotionEffects />
       </body>

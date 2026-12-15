@@ -307,6 +307,13 @@ export const pilotPlans = pgTable("pilot_plans", {
   // active | suspended: the team can stop supporting a student who wastes schools' time.
   supportStatus: text("support_status").notNull().default("active"),
   supportNote: text("support_note"),
+  // Student referral programme: this plan's own invite code, who invited
+  // them (plan id), and the reward status owed to the inviter.
+  inviteCode: text("invite_code"),
+  referredBy: text("referred_by"),
+  rewardStatus: text("reward_status"), // null | pending | payable | paid
+  // After a school accepts: deposit and arrival details.
+  afterAcceptance: jsonb("after_acceptance"),
   createdAt: text("created_at").notNull(),
   updatedAt: text("updated_at").notNull(),
 });
@@ -418,3 +425,51 @@ export const partnerRequests = pgTable("partner_requests", {
   status: text("status").notNull().default("new"), // new | contacted | onboarded | declined
   createdAt: text("created_at").notNull(),
 });
+
+// Commission invoices to schools (one per enrolled referral).
+export const invoices = pgTable("invoices", {
+  id: text("id").primaryKey(),
+  number: text("number").notNull().unique(), // NINO-INV-2026-0001
+  referralId: text("referral_id").notNull().unique(),
+  schoolId: text("school_id").notNull(),
+  planId: text("plan_id").notNull(),
+  studentName: text("student_name").notNull(),
+  referenceCode: text("reference_code"),
+  firstTuitionUsd: integer("first_tuition_usd").notNull(),
+  commissionPct: real("commission_pct").notNull(),
+  amountUsd: integer("amount_usd").notNull(),
+  status: text("status").notNull().default("sent"), // sent | paid | void
+  issuedAt: text("issued_at").notNull(),
+  dueAt: text("due_at").notNull(),
+  paidAt: text("paid_at"),
+  remindersSent: integer("reminders_sent").notNull().default(0),
+  lastReminderAt: text("last_reminder_at"),
+  toEmail: text("to_email"),
+});
+
+// Documents a student uploads after a school accepts them (offer letter,
+// proof of funds, deposit receipt…). Private storage, admin-reviewed.
+export const planFiles = pgTable("plan_files", {
+  id: text("id").primaryKey(),
+  planId: text("plan_id").notNull(),
+  kind: text("kind").notNull(),
+  storagePath: text("storage_path").notNull(),
+  fileName: text("file_name").notNull(),
+  status: text("status").notNull().default("received"), // received | accepted | rejected
+  note: text("note"),
+  createdAt: text("created_at").notNull(),
+});
+
+// Site visits (one per browser session), the top of the admin funnel.
+export const visits = pgTable(
+  "visits",
+  {
+    id: text("id").primaryKey(),
+    landing: text("landing"),
+    country: text("country"),
+    source: text("source"),
+    lang: text("lang"),
+    createdAt: text("created_at").notNull(),
+  },
+  (t) => [index("visits_created").on(t.createdAt)],
+);

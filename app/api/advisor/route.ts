@@ -86,6 +86,7 @@ export async function POST(req: Request) {
     planId: row.planId,
     score: row.score,
     tier: row.tier,
+    inviteCode: req.headers.get("cookie")?.match(/(?:^|;\s*)nino_invite=([A-Z0-9]{6,12})/)?.[1] ?? null,
   };
   let messages: Msg[] = [...((row.messages as Msg[]) ?? []), { role: "user", content: text }];
   // Everything from here on is produced in this request.

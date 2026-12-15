@@ -7,6 +7,7 @@ import { ADMIN_NOTIFICATION_EMAIL, SITE_URL } from "@/lib/constants";
 import { COUNTRIES } from "@/lib/countries";
 import { AdvisorAdminAlertEmail } from "@/emails/AdvisorAdminAlert";
 import { PilotPlanWelcomeEmail, pilotPlanWelcomeSubject } from "@/emails/PilotPlanWelcome";
+import { StudentNoticeEmail } from "@/emails/StudentNotice";
 import { renderPlanPdf } from "@/lib/pdf/PilotPlanPdf";
 import { getPlan } from "./plans";
 import { getPublishedSchools } from "@/lib/schools";
@@ -206,6 +207,7 @@ export async function sendPlanWelcome(planId: string, referenceCode: string | nu
   if (res.sent) {
     await db.update(pilotPlans).set({ welcomeSentAt: new Date().toISOString() }).where(eq(pilotPlans.id, planId));
   }
+  if (plan.profile.parentEmail) await sendParentWelcome(planId).catch((e) => console.error("[advisor] parent welcome:", e));
   // First entry in the student's updates feed.
   if (plan.applicationId) {
     const ar = plan.lang === "ar";
@@ -218,6 +220,47 @@ export async function sendPlanWelcome(planId: string, referenceCode: string | nu
         : `You're registered${referenceCode ? ` — flight number ${referenceCode}` : ""}. We emailed your plan and the latest price list. Next: upload your passport.`,
       createdAt: new Date().toISOString(),
     });
+  }
+  return res.sent;
+}
+
+/**
+ * Send the parent the Pilot Plan PDF and explain they'll get every
+ * update. Once per parent email address.
+ */
+export async function sendParentWelcome(planId: string) {
+  const plan = await getPlan(planId);
+  const p = plan?.profile;
+  if (!plan || !p?.parentEmail || p.parentEmail === p.email) return false;
+  const [row] = await db.select({ profile: pilotPlans.profile }).from(pilotPlans).where(eq(pilotPlans.id, planId));
+  const raw = row.profile as Record<string, unknown>;
+  if (raw.parentWelcomed === p.parentEmail) return false;
+
+  let pdf: Buffer | null = null;
+  try {
+    pdf = await renderPlanPdf(plan);
+  } catch {}
+  const ar = plan.lang === "ar";
+  const first = plan.studentName.split(/\s+/)[0];
+  const res = await sendEmail({
+    to: p.parentEmail,
+    subject: ar ? `خطة الطيار لـ ${first} من نينو إديوكيشن` : `${first}'s Pilot Plan from Nino Education`,
+    react: StudentNoticeEmail({
+      lang: plan.lang,
+      title: ar ? `خطة ${first} لدراسة الطيار` : `${first}'s pilot training plan`,
+      body: ar
+        ? `${p.parentName ? `أهلًا ${p.parentName}،\n\n` : ""}أضافك ${first} لتتابع رحلته لدراسة الطيران مع نينو إديوكيشن. مرفقة خطة الطيار: المدارس المقترحة، الميزانية الكاملة، والجدول الزمني.\n\nستصلك رسالة تلقائية عند كل خطوة: توثيق الجواز، توقيع الاتفاقية، إرسال الملف للمدارس، ردود المدارس، والتسجيل.\n\nنينو مجانية للعائلات؛ المدارس هي التي تدفع لنا.`
+        : `${p.parentName ? `Hello ${p.parentName},\n\n` : ""}${first} added you to follow their pilot training journey with Nino Education. Their Pilot Plan is attached: matched schools, the full budget and the timeline.\n\nYou'll get an automatic message at every step: passport verified, agreement signed, file sent to schools, school replies and enrolment.\n\nNino is free for families; schools pay us.`,
+      ctaUrl: `${SITE_URL}/plan/${planId}`,
+      ctaLabel: ar ? "افتح خطة الطيار" : "Open the Pilot Plan",
+    }),
+    attachments: pdf ? [{ filename: `Nino-Pilot-Plan-${plan.studentName.replace(/[^\p{L}\p{N}]+/gu, "-")}.pdf`, content: pdf }] : undefined,
+  });
+  if (res.sent) {
+    await db
+      .update(pilotPlans)
+      .set({ profile: { ...raw, parentWelcomed: p.parentEmail } })
+      .where(eq(pilotPlans.id, planId));
   }
   return res.sent;
 }

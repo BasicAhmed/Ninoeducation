@@ -31,7 +31,7 @@ export function leadStage(x: {
   const idleDays = (Date.now() - new Date(x.updatedAt).getTime()) / 86_400_000;
   const r = x.referralStatuses;
   if (r.some((s) => ["enrolled", "paid", "invoiced"].includes(s))) return { key: "enrolled", label: "🎉 سجّل — تابع الفاتورة والعمولة", urgent: false };
-  if (r.includes("interested")) return { key: "accepted", label: "✅ مدرسة قبلت — تواصل لترتيب التسجيل والدفع", urgent: true };
+  if (r.includes("interested")) return { key: "accepted", label: "✅ مدرسة قبلت — تابع المستندات والعربون والوصول", urgent: true };
   if (r.includes("needs_info")) return { key: "needs_info", label: "❓ مدرسة تحتاج معلومات — كلّم الطالب الآن", urgent: true };
   if (r.length) return { key: "waiting_school", label: "⏳ ننتظر رد المدارس", urgent: false };
   if (x.passport === "review") return { key: "review", label: "🔎 راجع الجواز يدويًا", urgent: true };

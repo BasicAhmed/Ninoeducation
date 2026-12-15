@@ -39,6 +39,7 @@ export type PlanView = {
   sendCommitment: unknown;
   supportStatus: string;
   supportNote: string | null;
+  afterAcceptance: unknown;
   createdAt: string;
 };
 
@@ -63,6 +64,7 @@ export async function savePlan(input: {
   schools: { slug: string; reason: string }[];
   summary: string;
   nextSteps: string[];
+  inviteCode?: string | null; // the friend's invite code this student arrived with
 }) {
   const now = new Date().toISOString();
   const values = {
@@ -77,11 +79,24 @@ export async function savePlan(input: {
     updatedAt: now,
   };
   if (input.id) {
-    await db.update(pilotPlans).set(values).where(eq(pilotPlans.id, input.id));
+    // Keep what only the plan knows (verified legal name, parent welcome).
+    const [cur] = await db.select({ profile: pilotPlans.profile, studentName: pilotPlans.studentName }).from(pilotPlans).where(eq(pilotPlans.id, input.id));
+    const old = (cur?.profile ?? {}) as StudentProfile;
+    const profile = { ...old, ...input.profile, ...(old.passportVerified ? { passportVerified: true, name: old.name } : {}) };
+    await db
+      .update(pilotPlans)
+      .set({ ...values, profile, studentName: old.passportVerified && cur?.studentName ? cur.studentName : values.studentName })
+      .where(eq(pilotPlans.id, input.id));
     return input.id;
   }
   const id = newToken();
-  await db.insert(pilotPlans).values({ id, ...values, createdAt: now });
+  // Arrived through a friend's invite link? Remember who, for their reward.
+  let referredBy: string | null = null;
+  if (input.inviteCode && /^[A-Z0-9]{6,12}$/.test(input.inviteCode)) {
+    const [friend] = await db.select({ id: pilotPlans.id }).from(pilotPlans).where(eq(pilotPlans.inviteCode, input.inviteCode)).limit(1);
+    referredBy = friend?.id ?? null;
+  }
+  await db.insert(pilotPlans).values({ id, ...values, referredBy, rewardStatus: referredBy ? "pending" : null, createdAt: now });
   return id;
 }
 
@@ -136,6 +151,7 @@ export async function getPlan(id: string): Promise<PlanView | null> {
     sendCommitment: row.sendCommitment,
     supportStatus: row.supportStatus,
     supportNote: row.supportNote,
+    afterAcceptance: row.afterAcceptance,
     createdAt: row.createdAt,
   };
 }
@@ -185,4 +201,19 @@ export async function syncPlanProfile(planId: string, profile: StudentProfile) {
     .update(pilotPlans)
     .set({ profile: next, ...(!verified && profile.name ? { studentName: profile.name } : {}), updatedAt: new Date().toISOString() })
     .where(eq(pilotPlans.id, planId));
+}
+
+/** This plan's invite code for the student referral programme (created on first use). */
+export async function ensureInviteCode(planId: string) {
+  const [row] = await db.select({ code: pilotPlans.inviteCode }).from(pilotPlans).where(eq(pilotPlans.id, planId));
+  if (row?.code) return row.code;
+  const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  for (let i = 0; i < 5; i++) {
+    const code = Array.from(randomBytes(7), (b) => alphabet[b % alphabet.length]).join("");
+    try {
+      await db.update(pilotPlans).set({ inviteCode: code }).where(eq(pilotPlans.id, planId));
+      return code;
+    } catch {}
+  }
+  return null;
 }

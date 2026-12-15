@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LayoutDashboard, Plane, Home, ClipboardList, AtSign, LogOut, Menu, X, Hourglass, Quote, Stamp, PhoneCall, Sparkles, Handshake, Megaphone } from "lucide-react";
+import { LayoutDashboard, Plane, Home, ClipboardList, AtSign, LogOut, Menu, X, Hourglass, Quote, Stamp, PhoneCall, Sparkles, Handshake, Megaphone, Receipt, Filter } from "lucide-react";
 import { logoutAdmin } from "@/lib/admin-auth";
 import { CommandPalette } from "@/components/admin/CommandPalette";
 
@@ -14,6 +14,8 @@ const NAV = [
   { href: "/admin/advisor", label: "المستشار الذكي", icon: Sparkles },
   { href: "/admin/referrals", label: "الإحالات والعمولات", icon: Handshake },
   { href: "/admin/school-ops", label: "عمليات المدارس", icon: Megaphone },
+  { href: "/admin/invoices", label: "الفواتير", icon: Receipt },
+  { href: "/admin/funnel", label: "مسار التحويل", icon: Filter },
   { href: "/admin/applications", label: "الطلبات", icon: ClipboardList },
   { href: "/admin/consultations", label: "حجوزات المكالمات", icon: PhoneCall },
   { href: "/admin/abandoned", label: "طلبات متروكة", icon: Hourglass },

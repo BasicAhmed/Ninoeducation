@@ -6,7 +6,7 @@ import { SITE_URL } from "@/lib/constants";
 import { cheapestFit, matchSchools, budgetFor } from "./matching";
 import { mergeProfile, readiness, type StudentProfile } from "./profile";
 import { savePlan, syncPlanProfile } from "./plans";
-import { sendPlanWelcome, syncApplication } from "./leads";
+import { sendParentWelcome, sendPlanWelcome, syncApplication } from "./leads";
 import { recordSignals } from "@/lib/school-ops/signals";
 import { zar } from "@/lib/currency";
 import { CITY_EN } from "@/lib/school-text";
@@ -38,6 +38,9 @@ export const TOOLS: Anthropic.Tool[] = [
         cityPref: { type: "string", enum: ["any", "johannesburg", "pretoria", "cape-town", "eastern-cape", "mpumalanga"] },
         accommodationNeeded: { type: "boolean" },
         parentInvolved: { type: "boolean", description: "True if a parent is chatting or paying" },
+        parentName: { type: "string", description: "Parent/guardian name, if they share it" },
+        parentEmail: { type: "string", description: "Parent/guardian email: they receive the plan and every update too" },
+        parentWhatsapp: { type: "string", description: "Parent/guardian WhatsApp with country code" },
         notes: { type: "string", description: "Anything else important (concerns, constraints)" },
       },
     },
@@ -89,6 +92,8 @@ export type SessionState = {
   planId: string | null;
   score: number;
   tier: string;
+  /** Invite code of the friend who referred this student (cookie). */
+  inviteCode?: string | null;
   /** Run slow work (PDF + emails) after the reply; falls back to running now. */
   defer?: (fn: () => Promise<unknown>) => void;
 };
@@ -120,8 +125,14 @@ export async function runTool(
 ): Promise<{ result: unknown; effect?: ToolEffect }> {
   switch (name) {
     case "update_profile": {
+      const hadParent = state.profile.parentEmail;
       state.profile = mergeProfile(state.profile, input);
       if (state.planId) await syncPlanProfile(state.planId, state.profile);
+      // A parent added after the plan exists gets the plan straight away.
+      if (state.planId && state.profile.parentEmail && state.profile.parentEmail !== hadParent) {
+        const planId = state.planId;
+        (state.defer ?? ((fn) => void fn()))(() => sendParentWelcome(planId));
+      }
       const r = readiness(state.profile, await cheapestFit(state.profile));
       state.score = r.score;
       state.tier = r.tier;
@@ -190,6 +201,7 @@ export async function runTool(
         schools,
         summary: String(input.summary ?? ""),
         nextSteps: (input.nextSteps as string[]) ?? [],
+        inviteCode: state.inviteCode,
       });
       state.planId = planId;
       await recordSignals(schools.map((s) => s.slug), "in_plan", { planId, verified: state.profile.passportVerified, country: state.profile.country });

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { db } from "@/db/client";
-import { flightSchools, accommodations, applications, advisorSessions, studentDocuments, referrals, partnerRequests } from "@/db/schema";
+import { flightSchools, accommodations, applications, advisorSessions, studentDocuments, referrals, partnerRequests, invoices, pilotPlans, planFiles } from "@/db/schema";
 import { and, desc, eq, inArray, lt, sql } from "drizzle-orm";
 import { Plane, Home, ClipboardList, TrendingUp } from "lucide-react";
 
@@ -27,7 +27,7 @@ export default async function AdminOverviewPage() {
   const n = sql<number>`count(*)::int`;
   const c = async (q: Promise<{ n: number }[]>) => Number((await q.catch(() => [{ n: 0 }]))[0]?.n ?? 0);
   const threeDays = daysAgo(3);
-  const [reviews, accepted, needsInfo, unanswered, hotNoPlan, noEmail, partners] = await Promise.all([
+  const [reviews, accepted, needsInfo, unanswered, hotNoPlan, noEmail, partners, overdue, rewards, newFiles] = await Promise.all([
     c(db.select({ n }).from(studentDocuments).where(eq(studentDocuments.status, "review"))),
     c(db.select({ n }).from(referrals).where(eq(referrals.status, "interested"))),
     c(db.select({ n }).from(referrals).where(eq(referrals.status, "needs_info"))),
@@ -35,6 +35,9 @@ export default async function AdminOverviewPage() {
     c(db.select({ n }).from(advisorSessions).where(and(eq(advisorSessions.tier, "hot"), sql`${advisorSessions.planId} is null`))),
     c(db.select({ n }).from(flightSchools).where(and(eq(flightSchools.status, "published"), sql`${flightSchools.contactEmail} is null`))),
     c(db.select({ n }).from(partnerRequests).where(eq(partnerRequests.status, "new"))),
+    c(db.select({ n }).from(invoices).where(and(eq(invoices.status, "sent"), lt(invoices.dueAt, daysAgo(0))))),
+    c(db.select({ n }).from(pilotPlans).where(eq(pilotPlans.rewardStatus, "payable"))),
+    c(db.select({ n }).from(planFiles).where(eq(planFiles.status, "received"))),
   ]);
   const todo = [
     { n: accepted, label: "مدارس قبلت طلابًا — رتّب التسجيل والدفع", href: "/admin/referrals" },
@@ -44,6 +47,9 @@ export default async function AdminOverviewPage() {
     { n: unanswered, label: "إحالات بلا رد منذ 3 أيام", href: "/admin/referrals" },
     { n: noEmail, label: "مدارس بدون إيميل — اجلبها بالذكاء الاصطناعي", href: "/admin/school-ops" },
     { n: partners, label: "طلبات انضمام مدارس", href: "/admin/school-ops" },
+    { n: overdue, label: "فواتير متأخرة", href: "/admin/invoices" },
+    { n: rewards, label: "مكافآت دعوات مستحقة للدفع", href: "/admin/invoices" },
+    { n: newFiles, label: "مستندات بعد القبول تنتظر مراجعتك", href: "/admin/advisor?tier=now" },
   ].filter((x) => x.n > 0);
 
   const newApps = allApps.filter((a) => a.status === "new").length;

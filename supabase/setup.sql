@@ -395,3 +395,20 @@ CREATE TABLE IF NOT EXISTS partner_requests (
 ALTER TABLE pilot_plans ADD COLUMN IF NOT EXISTS send_commitment jsonb;
 ALTER TABLE pilot_plans ADD COLUMN IF NOT EXISTS support_status text NOT NULL DEFAULT 'active';
 ALTER TABLE pilot_plans ADD COLUMN IF NOT EXISTS support_note text;
+
+CREATE TABLE IF NOT EXISTS invoices (
+  id text PRIMARY KEY, number text NOT NULL UNIQUE, referral_id text NOT NULL UNIQUE, school_id text NOT NULL, plan_id text NOT NULL,
+  student_name text NOT NULL, reference_code text, first_tuition_usd integer NOT NULL, commission_pct real NOT NULL, amount_usd integer NOT NULL,
+  status text NOT NULL DEFAULT 'sent', issued_at text NOT NULL, due_at text NOT NULL, paid_at text,
+  reminders_sent integer NOT NULL DEFAULT 0, last_reminder_at text, to_email text
+);
+CREATE TABLE IF NOT EXISTS plan_files (
+  id text PRIMARY KEY, plan_id text NOT NULL, kind text NOT NULL, storage_path text NOT NULL, file_name text NOT NULL,
+  status text NOT NULL DEFAULT 'received', note text, created_at text NOT NULL
+);
+CREATE TABLE IF NOT EXISTS visits (id text PRIMARY KEY, landing text, country text, source text, lang text, created_at text NOT NULL);
+CREATE INDEX IF NOT EXISTS visits_created ON visits (created_at);
+ALTER TABLE pilot_plans ADD COLUMN IF NOT EXISTS invite_code text;
+ALTER TABLE pilot_plans ADD COLUMN IF NOT EXISTS referred_by text;
+ALTER TABLE pilot_plans ADD COLUMN IF NOT EXISTS reward_status text;
+ALTER TABLE pilot_plans ADD COLUMN IF NOT EXISTS after_acceptance jsonb;

@@ -3,16 +3,20 @@
 import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { randomUUID } from "crypto";
-import { eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { db } from "@/db/client";
-import { applicationEvents, applications, flightSchools, pilotPlans, referrals, studentDocuments } from "@/db/schema";
+import { planFiles, advisorSessions, invoices, applicationEvents, applications, flightSchools, pilotPlans, referrals, studentDocuments } from "@/db/schema";
 import { requireAdmin } from "@/lib/admin-auth";
 import { sendEmail } from "@/lib/email";
 import { ADMIN_NOTIFICATION_EMAIL, SITE_URL } from "@/lib/constants";
 import { AdvisorAdminAlertEmail } from "@/emails/AdvisorAdminAlert";
-import { notifyStudent } from "./notify";
+import { notifyCustom, notifyStudent } from "./notify";
 import { sendReferrals } from "./referrals";
-import { markPassportVerified } from "./plans";
+import { markPassportVerified, syncPlanProfile } from "./plans";
+import { ACCEPTED, FILES_BUCKET, FILE_KINDS, type AfterAcceptance } from "./after";
+import { sendParentWelcome } from "./leads";
+import { mergeProfile, type StudentProfile } from "./profile";
+import { issueInvoice, markInvoicePaid } from "./invoices";
 import { DECLARATIONS, validCommitment, type Commitment } from "./serious";
 import { agreementHash, recordFromReferral, studentRecord, validSignature } from "./agreement";
 import { renderAgreementPdf, renderStudentAgreementPdf } from "@/lib/pdf/AgreementPdf";
@@ -235,6 +239,12 @@ export async function updateReferralAction(formData: FormData) {
   if (status === "enrolled" && ref.applicationId) {
     await db.update(applications).set({ status: "enrolled", flightSchoolId: ref.schoolId, updatedAt: new Date().toISOString() }).where(eq(applications.id, ref.applicationId));
   }
+  // Enrolled with the first tuition amount known: invoice the school now.
+  if (status === "enrolled" && firstTuitionUsd) await issueInvoice(id).catch((e) => console.error("[invoice] issue:", e));
+  if (status === "paid") {
+    const [inv] = await db.select().from(invoices).where(eq(invoices.referralId, id));
+    if (inv) await markInvoicePaid(inv.id);
+  }
   revalidatePath("/admin/referrals");
 }
 
@@ -282,4 +292,140 @@ export async function setSupportStatusAction(planId: string, status: "active" | 
     .where(eq(pilotPlans.id, planId));
   revalidatePath(`/plan/${planId}`);
   revalidatePath("/admin/advisor");
+}
+
+export async function markInvoicePaidAction(invoiceId: string) {
+  await requireAdmin();
+  await markInvoicePaid(invoiceId);
+  revalidatePath("/admin/invoices");
+  revalidatePath("/admin/referrals");
+}
+
+export async function issueInvoiceAction(referralId: string) {
+  await requireAdmin();
+  const r = await issueInvoice(referralId);
+  revalidatePath("/admin/invoices");
+  revalidatePath("/admin/referrals");
+  return r.ok ? { ok: true } : { ok: false, error: r.error };
+}
+
+// ---------------- Parents ----------------
+
+export type ParentState = { ok?: boolean; error?: string } | null;
+
+/** Student adds a parent/guardian who receives the plan and every update. */
+export async function addParentAction(planId: string, _prev: ParentState, form: FormData): Promise<ParentState> {
+  const [plan] = await db.select().from(pilotPlans).where(eq(pilotPlans.id, planId)).limit(1);
+  if (!plan) return { error: "not_found" };
+  const input = {
+    parentName: String(form.get("parentName") ?? "").trim().slice(0, 80),
+    parentEmail: String(form.get("parentEmail") ?? "").trim(),
+    parentWhatsapp: String(form.get("parentWhatsapp") ?? "").trim(),
+  };
+  const merged = mergeProfile(plan.profile as StudentProfile, input);
+  if (!merged.parentEmail) return { error: "email" };
+  await syncPlanProfile(planId, merged);
+  if (plan.sessionId) {
+    const [s] = await db.select({ profile: advisorSessions.profile }).from(advisorSessions).where(eq(advisorSessions.id, plan.sessionId));
+    if (s) await db.update(advisorSessions).set({ profile: mergeProfile(s.profile as StudentProfile, input) }).where(eq(advisorSessions.id, plan.sessionId));
+  }
+  await sendParentWelcome(planId);
+  revalidatePath(`/plan/${planId}`);
+  return { ok: true };
+}
+
+export async function markRewardPaidAction(referredPlanId: string) {
+  await requireAdmin();
+  await db.update(pilotPlans).set({ rewardStatus: "paid" }).where(eq(pilotPlans.id, referredPlanId));
+  revalidatePath("/admin/invoices");
+}
+
+// ---------------- After acceptance ----------------
+
+async function planAccepted(planId: string) {
+  const rows = await db.select({ id: referrals.id }).from(referrals).where(and(eq(referrals.planId, planId), inArray(referrals.status, ACCEPTED))).limit(1);
+  return rows.length > 0;
+}
+
+async function saveAfter(planId: string, patch: AfterAcceptance) {
+  const [plan] = await db.select({ after: pilotPlans.afterAcceptance, name: pilotPlans.studentName }).from(pilotPlans).where(eq(pilotPlans.id, planId));
+  if (!plan) return null;
+  const next = { ...((plan.after as AfterAcceptance | null) ?? {}), ...patch };
+  await db.update(pilotPlans).set({ afterAcceptance: next, updatedAt: new Date().toISOString() }).where(eq(pilotPlans.id, planId));
+  return plan.name;
+}
+
+export type AfterState = { ok?: boolean; error?: string } | null;
+
+export async function reportDepositAction(planId: string, _prev: AfterState, form: FormData): Promise<AfterState> {
+  if (!(await planAccepted(planId))) return { error: "not_accepted" };
+  const amountUsd = Math.round(Number(String(form.get("amount") ?? "").replace(/[^\d.]/g, "")));
+  const paidOn = String(form.get("paidOn") ?? "");
+  if (!amountUsd || amountUsd < 50 || amountUsd > 200000 || !/^\d{4}-\d{2}-\d{2}$/.test(paidOn)) return { error: "invalid" };
+  const name = await saveAfter(planId, { deposit: { amountUsd, paidOn, reportedAt: new Date().toISOString() } });
+  await sendEmail({
+    to: ADMIN_NOTIFICATION_EMAIL,
+    subject: `💵 ${name} دفع العربون ($${amountUsd})`,
+    react: AdvisorAdminAlertEmail({ title: "طالب أبلغ عن دفع العربون", lines: [["الطالب", name ?? "—"], ["المبلغ", `$${amountUsd}`], ["التاريخ", paidOn]], ctaUrl: `${SITE_URL}/plan/${planId}`, ctaLabel: "افتح الخطة" }),
+  }).catch(() => {});
+  revalidatePath(`/plan/${planId}`);
+  return { ok: true };
+}
+
+export async function reportArrivalAction(planId: string, _prev: AfterState, form: FormData): Promise<AfterState> {
+  if (!(await planAccepted(planId))) return { error: "not_accepted" };
+  const date = String(form.get("date") ?? "");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return { error: "invalid" };
+  const arrival = {
+    date,
+    flight: String(form.get("flight") ?? "").trim().slice(0, 20) || null,
+    pickup: form.get("pickup") === "on",
+    housing: form.get("housing") === "on",
+    reportedAt: new Date().toISOString(),
+  };
+  const name = await saveAfter(planId, { arrival });
+  await sendEmail({
+    to: ADMIN_NOTIFICATION_EMAIL,
+    subject: `✈️ ${name} يصل ${date}${arrival.pickup ? " · يحتاج استقبال" : ""}${arrival.housing ? " · يحتاج سكن" : ""}`,
+    react: AdvisorAdminAlertEmail({
+      title: "تفاصيل وصول طالب",
+      lines: [["الطالب", name ?? "—"], ["الوصول", date], ["الرحلة", arrival.flight ?? "—"], ["استقبال من المطار", arrival.pickup ? "نعم" : "لا"], ["يحتاج سكن", arrival.housing ? "نعم" : "لا"]],
+      ctaUrl: `${SITE_URL}/plan/${planId}`,
+      ctaLabel: "افتح الخطة",
+    }),
+  }).catch(() => {});
+  revalidatePath(`/plan/${planId}`);
+  return { ok: true };
+}
+
+/** Admin: open a student's uploaded document (2-minute link). */
+export async function planFileUrlAction(fileId: string) {
+  await requireAdmin();
+  const [f] = await db.select().from(planFiles).where(eq(planFiles.id, fileId));
+  const storage = storageAdmin();
+  if (!f || !storage) return null;
+  const { data } = await storage.storage.from(FILES_BUCKET).createSignedUrl(f.storagePath, 120);
+  return data?.signedUrl ?? null;
+}
+
+/** Admin: accept or reject a document; the student is told either way. */
+export async function reviewPlanFileAction(fileId: string, status: "accepted" | "rejected", note?: string) {
+  await requireAdmin();
+  const [f] = await db.select().from(planFiles).where(eq(planFiles.id, fileId));
+  if (!f) return;
+  await db.update(planFiles).set({ status, note: note?.slice(0, 300) || null }).where(eq(planFiles.id, fileId));
+  const k = FILE_KINDS.find((x) => x.key === f.kind);
+  if (k)
+    await notifyCustom(
+      f.planId,
+      status === "accepted"
+        ? { ar: { title: `✅ تم قبول: ${k.ar}`, body: "راجعنا المستند وهو مقبول." }, en: { title: `✅ Accepted: ${k.en}`, body: "We checked the document and it's accepted." } }
+        : {
+            ar: { title: `نحتاج نسخة أخرى: ${k.ar}`, body: `${note ? `${note}\n\n` : ""}ارفع نسخة جديدة من صفحة خطتك.` },
+            en: { title: `We need another copy: ${k.en}`, body: `${note ? `${note}\n\n` : ""}Please upload a new one on your plan page.` },
+          },
+      "notice:file",
+    );
+  revalidatePath("/admin/advisor");
+  revalidatePath(`/plan/${f.planId}`);
 }

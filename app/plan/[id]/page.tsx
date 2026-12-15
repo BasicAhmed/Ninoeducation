@@ -8,12 +8,18 @@ import { studentClauses } from "@/lib/advisor/agreement";
 import { planUpdates } from "@/lib/advisor/notify";
 import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
-import { getPlan } from "@/lib/advisor/plans";
+import { ensureInviteCode, getPlan } from "@/lib/advisor/plans";
 import { readiness, referralReady } from "@/lib/advisor/profile";
 import { cheapestFit } from "@/lib/advisor/matching";
 import { PassportUpload } from "@/components/advisor/PassportUpload";
 import type { PassportChecks } from "@/lib/advisor/passport";
 import { SendToSchools } from "@/components/advisor/SendToSchools";
+import { ParentInvite } from "@/components/advisor/ParentInvite";
+import { InviteFriends } from "@/components/advisor/InviteFriends";
+import { AfterAcceptance } from "@/components/advisor/AfterAcceptance";
+import { ACCEPTED, fileKindsFor, type AfterAcceptance as AfterData } from "@/lib/advisor/after";
+import { planFiles } from "@/db/schema";
+import { REWARD_USD, inviteStats } from "@/lib/advisor/rewards";
 import { sendBlocks, schoolAffordable } from "@/lib/advisor/serious";
 import { OpenAdvisorButton } from "@/components/advisor/OpenAdvisorButton";
 import { isLocal, zar } from "@/lib/currency";
@@ -120,6 +126,12 @@ export default async function PlanPage({ params }: { params: Promise<{ id: strin
   const passportDetails = pd ? { name: pd.fullName, number: pd.passportNumber, nationality: pd.nationality, birthDate: pd.birthDate, expiryDate: pd.expiryDate } : null;
   const ready = referralReady(plan.profile);
   const { score } = readiness(plan.profile, await cheapestFit(plan.profile));
+  const [inviteCode, invites, files] = await Promise.all([
+    ensureInviteCode(plan.id),
+    inviteStats(plan.id),
+    db.select().from(planFiles).where(eq(planFiles.planId, plan.id)),
+  ]);
+  const accepted = refs.some((r) => ACCEPTED.includes(r.status));
   const missingInfo = ready.missing.filter((m) => m !== "passportVerified");
 
   const stageDone = [
@@ -207,6 +219,19 @@ export default async function PlanPage({ params }: { params: Promise<{ id: strin
               </p>
               <OpenAdvisorButton label={t.finishBtn} sessionId={plan.sessionId} />
             </section>
+          )}
+
+          {/* After a school says yes: documents, deposit, arrival */}
+          {accepted && (
+            <AfterAcceptance
+              planId={plan.id}
+              lang={plan.lang}
+              kinds={fileKindsFor(plan.profile)}
+              files={files.map((f) => ({ kind: f.kind, status: f.status, note: f.note, createdAt: f.createdAt }))}
+              after={(plan.afterAcceptance as AfterData | null) ?? null}
+              local={local}
+              flyrateUrl={process.env.FLYRATE_URL || null}
+            />
           )}
 
           {/* Passport */}
@@ -301,9 +326,20 @@ export default async function PlanPage({ params }: { params: Promise<{ id: strin
             </section>
           )}
 
+          {inviteCode && (
+            <InviteFriends
+              lang={ar ? "ar" : "en"}
+              url={`${SITE_URL}${ar ? "" : "/en"}/?invite=${inviteCode}`}
+              reward={REWARD_USD}
+              joined={invites.joined}
+              earnedUsd={invites.earnedUsd}
+            />
+          )}
+
           <section className="rounded-2xl bg-nino-ink p-6 text-white">
             <h2 className="font-display text-xl">{t.parents}</h2>
             <p className="mt-2 text-white/75">{local ? t.parentsTextLocal : t.parentsText}</p>
+            <ParentInvite planId={plan.id} lang={ar ? "ar" : "en"} current={{ name: plan.profile.parentName, email: plan.profile.parentEmail }} />
             <OpenAdvisorButton label={ar ? "اسأل نينو أي سؤال" : "Ask Nino anything"} sessionId={plan.sessionId} />
           </section>
         </div>

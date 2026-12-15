@@ -1,7 +1,9 @@
 import Link from "next/link";
 import { desc, inArray } from "drizzle-orm";
 import { db } from "@/db/client";
-import { advisorSessions, pilotPlans, studentDocuments } from "@/db/schema";
+import { advisorSessions, pilotPlans, planFiles, studentDocuments } from "@/db/schema";
+import { PlanFilesAdmin } from "@/components/admin/PlanFilesAdmin";
+import type { AfterAcceptance } from "@/lib/advisor/after";
 import type Anthropic from "@anthropic-ai/sdk";
 import type { StudentProfile } from "@/lib/advisor/profile";
 import type { PassportChecks } from "@/lib/advisor/passport";
@@ -64,10 +66,13 @@ export default async function AdminAdvisorPage({ searchParams }: { searchParams:
   );
   const plansById = new Map(
     (planIds.length
-      ? await db.select({ id: pilotPlans.id, supportStatus: pilotPlans.supportStatus, commitment: pilotPlans.sendCommitment }).from(pilotPlans).where(inArray(pilotPlans.id, planIds))
+      ? await db.select({ id: pilotPlans.id, supportStatus: pilotPlans.supportStatus, commitment: pilotPlans.sendCommitment, after: pilotPlans.afterAcceptance }).from(pilotPlans).where(inArray(pilotPlans.id, planIds))
       : []
-    ).map((p) => [p.id, { supportStatus: p.supportStatus, commitmentAt: (p.commitment as { at?: string } | null)?.at ?? null }]),
+    ).map((p) => [p.id, { supportStatus: p.supportStatus, commitmentAt: (p.commitment as { at?: string } | null)?.at ?? null, after: p.after as AfterAcceptance | null }]),
   );
+  const filesByPlan = new Map<string, (typeof planFiles.$inferSelect)[]>();
+  for (const f of planIds.length ? await db.select().from(planFiles).where(inArray(planFiles.planId, planIds)) : [])
+    filesByPlan.set(f.planId, [...(filesByPlan.get(f.planId) ?? []), f]);
   const urgentCount = active.filter((s) => stageOf.get(s.id)?.urgent).length;
   const shown = active
     .filter((s) => (tier === "now" ? stageOf.get(s.id)?.urgent : !tier || s.tier === tier))
@@ -151,6 +156,16 @@ export default async function AdminAdvisorPage({ searchParams }: { searchParams:
                         )}
                       </span>
                     )}
+                    {s.planId && (() => {
+                      const after = plansById.get(s.planId!)?.after;
+                      return (
+                        <PlanFilesAdmin
+                          files={(filesByPlan.get(s.planId!) ?? []).map((f) => ({ id: f.id, kind: f.kind, status: f.status, createdAt: f.createdAt }))}
+                          deposit={after?.deposit ? `عربون $${after.deposit.amountUsd} بتاريخ ${after.deposit.paidOn}` : null}
+                          arrival={after?.arrival ? `وصول ${after.arrival.date}${after.arrival.flight ? ` · ${after.arrival.flight}` : ""}${after.arrival.pickup ? " · استقبال" : ""}${after.arrival.housing ? " · سكن" : ""}` : null}
+                        />
+                      );
+                    })()}
                     {st.key !== "browsing" && <LeadAssist sessionId={s.id} stage={st.label} whatsapp={p.whatsapp} hasEmail={Boolean(p.email)} />}
                   </>
                 ) : null;
