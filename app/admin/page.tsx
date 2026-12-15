@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { db } from "@/db/client";
-import { flightSchools, accommodations, applications } from "@/db/schema";
-import { desc } from "drizzle-orm";
+import { flightSchools, accommodations, applications, advisorSessions, studentDocuments, referrals, partnerRequests } from "@/db/schema";
+import { and, desc, eq, inArray, lt, sql } from "drizzle-orm";
 import { Plane, Home, ClipboardList, TrendingUp } from "lucide-react";
 
 const STATUS_LABELS: Record<string, string> = {
@@ -14,12 +14,37 @@ const STATUS_LABELS: Record<string, string> = {
   enrolled: "مسجَّل",
 };
 
+const daysAgo = (d: number) => new Date(Date.now() - d * 86_400_000).toISOString();
+
 export default async function AdminOverviewPage() {
   const [allSchools, allAcc, allApps] = await Promise.all([
     db.select().from(flightSchools),
     db.select().from(accommodations),
     db.select().from(applications).orderBy(desc(applications.createdAt)),
   ]);
+
+  // Today's to-do: every number here is something waiting on the team.
+  const n = sql<number>`count(*)::int`;
+  const c = async (q: Promise<{ n: number }[]>) => Number((await q.catch(() => [{ n: 0 }]))[0]?.n ?? 0);
+  const threeDays = daysAgo(3);
+  const [reviews, accepted, needsInfo, unanswered, hotNoPlan, noEmail, partners] = await Promise.all([
+    c(db.select({ n }).from(studentDocuments).where(eq(studentDocuments.status, "review"))),
+    c(db.select({ n }).from(referrals).where(eq(referrals.status, "interested"))),
+    c(db.select({ n }).from(referrals).where(eq(referrals.status, "needs_info"))),
+    c(db.select({ n }).from(referrals).where(and(inArray(referrals.status, ["sent", "viewed", "pending_email"]), lt(referrals.sentAt, threeDays)))),
+    c(db.select({ n }).from(advisorSessions).where(and(eq(advisorSessions.tier, "hot"), sql`${advisorSessions.planId} is null`))),
+    c(db.select({ n }).from(flightSchools).where(and(eq(flightSchools.status, "published"), sql`${flightSchools.contactEmail} is null`))),
+    c(db.select({ n }).from(partnerRequests).where(eq(partnerRequests.status, "new"))),
+  ]);
+  const todo = [
+    { n: accepted, label: "مدارس قبلت طلابًا — رتّب التسجيل والدفع", href: "/admin/referrals" },
+    { n: needsInfo, label: "مدارس تحتاج معلومات", href: "/admin/referrals" },
+    { n: reviews, label: "جوازات تنتظر مراجعتك", href: "/admin/advisor?tier=now" },
+    { n: hotNoPlan, label: "طلاب ساخنون بدون خطة", href: "/admin/advisor?tier=hot" },
+    { n: unanswered, label: "إحالات بلا رد منذ 3 أيام", href: "/admin/referrals" },
+    { n: noEmail, label: "مدارس بدون إيميل — اجلبها بالذكاء الاصطناعي", href: "/admin/school-ops" },
+    { n: partners, label: "طلبات انضمام مدارس", href: "/admin/school-ops" },
+  ].filter((x) => x.n > 0);
 
   const newApps = allApps.filter((a) => a.status === "new").length;
   const enrolled = allApps.filter((a) => a.status === "enrolled").length;
@@ -59,6 +84,29 @@ export default async function AdminOverviewPage() {
   return (
     <div>
       <h1 className="font-display text-3xl">نظرة عامة</h1>
+
+      <section className="mt-6 rounded-2xl bg-nino-ink p-5 text-white">
+        <div className="flex items-center justify-between">
+          <h2 className="font-display text-xl">مهام اليوم</h2>
+          <Link href="/admin/advisor?tier=now" className="text-sm text-nino-orange">
+            ⚡ الطلاب: افعلها الآن ←
+          </Link>
+        </div>
+        {todo.length === 0 ? (
+          <p className="mt-3 text-sm text-white/60">لا شيء عاجل. كل شيء يعمل تلقائيًا ✓</p>
+        ) : (
+          <ul className="mt-4 grid gap-2 sm:grid-cols-2">
+            {todo.map((t) => (
+              <li key={t.label}>
+                <Link href={t.href} className="flex items-center gap-3 rounded-xl bg-white/5 px-4 py-3 text-sm hover:bg-white/10">
+                  <span className="font-display text-2xl text-nino-orange">{t.n}</span>
+                  {t.label}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
 
       <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
         {cards.map((c) => {

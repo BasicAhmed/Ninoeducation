@@ -113,13 +113,16 @@ export async function sendReferrals(planId: string, slugs: string[]): Promise<{ 
       });
 
       if (school.contactEmail) {
-        await sendEmail({
+        const mail = await sendEmail({
           to: school.contactEmail,
           cc: ADMIN_NOTIFICATION_EMAIL,
           replyTo: ADMIN_NOTIFICATION_EMAIL,
           subject: schoolReferralSubject(facts, school.nameEn || school.nameAr),
           react: SchoolReferralEmail({ schoolName: school.nameEn || school.nameAr, facts, commissionPct: pct, token }),
         });
+        // Email bounced or the mail service was down: park it, the daily
+        // job retries pending referrals.
+        if (!mail.sent) await db.update(referrals).set({ status: "pending_email" }).where(eq(referrals.token, token));
         results.push({ slug: school.slug, status: "sent" });
         await recordSignals([school.slug], "referral_sent", { planId, verified: true, country: plan.profile.country });
       } else {

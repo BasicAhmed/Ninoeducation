@@ -7,8 +7,11 @@ import type { StudentProfile } from "@/lib/advisor/profile";
 import type { PassportChecks } from "@/lib/advisor/passport";
 import { COUNTRIES } from "@/lib/countries";
 import { PassportAdminButtons } from "@/components/advisor/PassportAdminButtons";
+import { LeadAssist } from "@/components/admin/LeadAssist";
+import { leadFacts, leadStage } from "@/lib/advisor/assist";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 60;
 
 const TIER = { hot: "🔥 ساخن", warm: "🟠 دافئ", cold: "⚪ بارد" } as Record<string, string>;
 const TIER_STYLE = { hot: "bg-nino-orange text-white", warm: "bg-amber-100 text-amber-800", cold: "bg-nino-cream text-nino-ink/60" } as Record<string, string>;
@@ -33,9 +36,35 @@ export default async function AdminAdvisorPage({ searchParams }: { searchParams:
   } catch {
     return <p className="text-sm text-red-600">جدول المستشار الذكي غير موجود بعد. شغّل كود SQL في Supabase.</p>;
   }
-  const shown = sessions.filter((s) => s.messageCount > 0 && (!tier || s.tier === tier));
-  const planIds = shown.map((s) => s.planId).filter((x): x is string => Boolean(x));
-  const docs = planIds.length ? await db.select().from(studentDocuments).where(inArray(studentDocuments.planId, planIds)) : [];
+  const active = sessions.filter((s) => s.messageCount > 0);
+  const planIds = active.map((s) => s.planId).filter((x): x is string => Boolean(x));
+  const [docs, facts] = await Promise.all([
+    planIds.length ? db.select().from(studentDocuments).where(inArray(studentDocuments.planId, planIds)) : Promise.resolve([]),
+    leadFacts(planIds),
+  ]);
+  // Where each lead is and what to do next, worked out from real data.
+  const stageOf = new Map(
+    active.map((s) => {
+      const doc = docs.filter((d) => d.planId === s.planId).sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
+      const f = s.planId ? facts.get(s.planId) : undefined;
+      return [
+        s.id,
+        leadStage({
+          profile: s.profile as StudentProfile,
+          planId: s.planId,
+          applicationId: s.applicationId,
+          passport: (doc?.status as "verified" | "review" | "rejected" | undefined) ?? null,
+          signed: Boolean(f?.signed),
+          referralStatuses: f?.referralStatuses ?? [],
+          updatedAt: s.updatedAt,
+        }),
+      ] as const;
+    }),
+  );
+  const urgentCount = active.filter((s) => stageOf.get(s.id)?.urgent).length;
+  const shown = active
+    .filter((s) => (tier === "now" ? stageOf.get(s.id)?.urgent : !tier || s.tier === tier))
+    .sort((a, b) => Number(Boolean(stageOf.get(b.id)?.urgent)) - Number(Boolean(stageOf.get(a.id)?.urgent)) || b.score - a.score);
 
   const counts = { all: sessions.filter((s) => s.messageCount > 0).length, hot: 0, warm: 0, cold: 0 } as Record<string, number>;
   sessions.forEach((s) => s.messageCount > 0 && (counts[s.tier] = (counts[s.tier] ?? 0) + 1));
@@ -43,10 +72,11 @@ export default async function AdminAdvisorPage({ searchParams }: { searchParams:
   return (
     <div>
       <h1 className="font-display text-3xl">المستشار الذكي</h1>
-      <p className="mt-1 text-sm text-nino-ink/60">كل محادثة مع درجة جاهزية الطالب. ابدأ بالساخن.</p>
+      <p className="mt-1 text-sm text-nino-ink/60">كل طالب مع مرحلته والخطوة التالية. ابدأ بـ «افعلها الآن»، واضغط «اقترح ردًا» لرسالة جاهزة بلغته.</p>
 
       <div className="mt-6 flex flex-wrap gap-2 text-sm">
         {[
+          ["now", `⚡ افعلها الآن (${urgentCount})`],
           ["", `الكل (${counts.all})`],
           ["hot", `🔥 ساخن (${counts.hot ?? 0})`],
           ["warm", `🟠 دافئ (${counts.warm ?? 0})`],
@@ -100,6 +130,16 @@ export default async function AdminAdvisorPage({ searchParams }: { searchParams:
                   {s.messageCount} رسالة · من {s.sourcePage || "—"}
                 </span>
               </div>
+
+              {(() => {
+                const st = stageOf.get(s.id);
+                return st ? (
+                  <>
+                    <p className={`mt-3 inline-block rounded-full px-3 py-1 text-xs font-medium ${st.urgent ? "bg-nino-orange/15 text-nino-orange" : "bg-nino-cream text-nino-ink/70"}`}>{st.label}</p>
+                    {st.key !== "browsing" && <LeadAssist sessionId={s.id} stage={st.label} whatsapp={p.whatsapp} hasEmail={Boolean(p.email)} />}
+                  </>
+                ) : null;
+              })()}
 
               {doc && (
                 <div className="mt-3 rounded-xl bg-nino-cream p-3 text-sm">

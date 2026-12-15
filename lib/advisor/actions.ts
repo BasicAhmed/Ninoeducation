@@ -5,17 +5,17 @@ import { revalidatePath } from "next/cache";
 import { randomUUID } from "crypto";
 import { eq } from "drizzle-orm";
 import { db } from "@/db/client";
-import { advisorSessions, applicationEvents, applications, flightSchools, pilotPlans, referrals, studentDocuments } from "@/db/schema";
+import { applicationEvents, applications, flightSchools, pilotPlans, referrals, studentDocuments } from "@/db/schema";
 import { requireAdmin } from "@/lib/admin-auth";
 import { sendEmail } from "@/lib/email";
 import { ADMIN_NOTIFICATION_EMAIL, SITE_URL } from "@/lib/constants";
 import { AdvisorAdminAlertEmail } from "@/emails/AdvisorAdminAlert";
 import { notifyStudent } from "./notify";
 import { sendReferrals } from "./referrals";
+import { markPassportVerified } from "./plans";
 import { agreementHash, recordFromReferral, studentRecord, validSignature } from "./agreement";
 import { renderAgreementPdf, renderStudentAgreementPdf } from "@/lib/pdf/AgreementPdf";
 import { storageAdmin, PASSPORT_BUCKET } from "./passport";
-import type { StudentProfile } from "./profile";
 import { recordSignals } from "@/lib/school-ops/signals";
 import { deliverPendingReferrals } from "./referrals";
 
@@ -89,6 +89,8 @@ export async function respondToReferral(
   const [ref] = await db.select().from(referrals).where(eq(referrals.token, token)).limit(1);
   if (!ref) return { ok: false, error: "not_found" };
   if (ref.termsAcceptedAt && action === "accept") return { ok: true };
+  // Once the team marks a student enrolled/paid, the school page can't undo it.
+  if (["enrolled", "paid", "invoiced"].includes(ref.status)) return { ok: true };
   if (action === "accept") {
     if (!form.agree || !form.name?.trim() || !form.role?.trim()) return { ok: false, error: "terms" };
     if (!form.email?.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) return { ok: false, error: "email" };
@@ -241,15 +243,10 @@ export async function approvePassportAction(docId: string) {
   await requireAdmin();
   const [doc] = await db.select().from(studentDocuments).where(eq(studentDocuments.id, docId));
   if (!doc) return;
-  const now = new Date().toISOString();
   await db.update(studentDocuments).set({ status: "verified" }).where(eq(studentDocuments.id, docId));
-  const [plan] = await db.select().from(pilotPlans).where(eq(pilotPlans.id, doc.planId));
-  if (plan) {
-    const profile = { ...(plan.profile as StudentProfile), passportVerified: true };
-    await db.update(pilotPlans).set({ profile, updatedAt: now }).where(eq(pilotPlans.id, plan.id));
-    if (plan.sessionId) await db.update(advisorSessions).set({ profile, updatedAt: now }).where(eq(advisorSessions.id, plan.sessionId));
-    await notifyStudent(plan.id, "passport_verified");
-  }
+  const checks = doc.checks as { nameOnPassport?: string | null } | null;
+  const profile = await markPassportVerified(doc.planId, { legalName: checks?.nameOnPassport ?? null });
+  if (profile) await notifyStudent(doc.planId, "passport_verified");
   revalidatePath("/admin/advisor");
 }
 

@@ -386,3 +386,8 @@ CREATE TABLE IF NOT EXISTS school_campaigns (
   id text PRIMARY KEY, template text NOT NULL, subject text NOT NULL, body text NOT NULL,
   sent_count integer NOT NULL DEFAULT 0, created_at text NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS partner_requests (
+  id text PRIMARY KEY, school_name text NOT NULL, contact_name text NOT NULL, role text, email text NOT NULL,
+  phone text, city text, website text, message text, status text NOT NULL DEFAULT 'new', created_at text NOT NULL
+);

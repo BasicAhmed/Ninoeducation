@@ -62,3 +62,21 @@ export async function sendDigestAction() {
   await guard();
   return sendAdminDigest();
 }
+
+export async function suggestReplyAction(sessionId: string, stageLabel: string) {
+  await guard();
+  const { suggestReply } = await import("@/lib/advisor/assist");
+  try {
+    return { ok: true as const, ...(await suggestReply(sessionId, stageLabel)) };
+  } catch (err) {
+    const e = err as { status?: number; message?: string };
+    return { ok: false as const, error: `${e.status ? `E${e.status} ` : ""}${e.message ?? "failed"}`.slice(0, 200) };
+  }
+}
+
+export async function sendTeamMessageAction(sessionId: string, subject: string, body: string) {
+  await guard();
+  if (!subject.trim() || !body.trim()) return { sent: false, error: "empty" };
+  const { sendTeamMessage } = await import("@/lib/advisor/assist");
+  return sendTeamMessage(sessionId, subject.slice(0, 150), body.slice(0, 3000));
+}

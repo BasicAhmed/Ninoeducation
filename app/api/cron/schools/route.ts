@@ -4,6 +4,8 @@ import { flightSchools } from "@/db/schema";
 import { sendAdminDigest, sendMonthlyReports, sendStaleInfoRequests } from "@/lib/school-ops/outreach";
 import { previousMonth } from "@/lib/school-ops/signals";
 import { enrichSchool } from "@/lib/school-ops/enrich";
+import { deliverPendingReferrals } from "@/lib/advisor/referrals";
+import { referrals } from "@/db/schema";
 
 // Daily school operations (Vercel Cron, see vercel.json):
 //  - 1st of the month: each school's monthly demand report.
@@ -26,6 +28,12 @@ export async function GET(req: Request) {
   if (today.getUTCDate() === 1) out.reports = await sendMonthlyReports(previousMonth(today)).catch((e) => String(e));
   if (today.getUTCDay() === 1) out.digest = await sendAdminDigest().catch((e) => String(e));
   out.infoRequests = await sendStaleInfoRequests(10).catch((e) => String(e));
+
+  // Retry referrals that couldn't be emailed (no address then, or a send failure).
+  const waiting = await db.selectDistinct({ schoolId: referrals.schoolId }).from(referrals).where(eq(referrals.status, "pending_email"));
+  let delivered = 0;
+  for (const w of waiting) delivered += await deliverPendingReferrals(w.schoolId).catch(() => 0);
+  out.pendingDelivered = delivered;
 
   if (process.env.ANTHROPIC_API_KEY && Date.now() - started < 8_000) {
     const [next] = await db

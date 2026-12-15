@@ -107,7 +107,17 @@ export async function POST(req: Request) {
 
   const stream = new ReadableStream({
     async start(controller) {
-      const send = (obj: unknown) => controller.enqueue(encoder.encode(JSON.stringify(obj) + "\n"));
+      // The student may close the chat mid-reply; keep going (save the
+      // conversation, send the welcome email) even if nobody is listening.
+      let open = true;
+      const send = (obj: unknown) => {
+        if (!open) return;
+        try {
+          controller.enqueue(encoder.encode(JSON.stringify(obj) + "\n"));
+        } catch {
+          open = false;
+        }
+      };
       send({ t: "session", id: state.id });
 
       // Separate text from different tool rounds with one blank line.
@@ -125,6 +135,9 @@ export async function POST(req: Request) {
               thinking: { type: "between_tools" } as unknown as Anthropic.ThinkingConfigParam,
               system: systemPrompt(lang, state.profile, r.missing),
               tools: TOOLS,
+              // Last round: answer in words, no more tool calls, so the
+              // student never ends up with silence.
+              ...(round === MAX_TOOL_ROUNDS - 1 ? { tool_choice: { type: "none" as const } } : {}),
               messages: sanitize(trimHistory(messages).slice(), Math.max(0, trimHistory(messages).length - (messages.length - baseLen))),
             });
             let streamed = false;
@@ -206,7 +219,9 @@ export async function POST(req: Request) {
         console.error("[advisor] save failed:", err);
       }
       send({ t: "done" });
-      controller.close();
+      try {
+        controller.close();
+      } catch {}
       finishStream();
     },
   });

@@ -50,7 +50,8 @@ export async function statsBySchool(from: string, to: string): Promise<Map<strin
     .select({
       slug: schoolSignals.schoolSlug,
       kind: schoolSignals.kind,
-      n: sql<number>`count(*)::int`,
+      // One student matched five times in a chat counts once.
+      n: sql<number>`count(distinct coalesce(${schoolSignals.planId}, ${schoolSignals.id}))::int`,
       verifiedStudents: sql<number>`count(distinct ${schoolSignals.planId}) filter (where ${schoolSignals.verified})::int`,
     })
     .from(schoolSignals)

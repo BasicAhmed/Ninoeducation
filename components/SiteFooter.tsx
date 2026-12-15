@@ -72,6 +72,19 @@ export async function SiteFooter() {
                   {t.consultationLink}
                 </Link>
               </li>
+              {(
+                [
+                  ["/become-a-pilot", lang === "en" ? "For South Africans" : "للجنوب أفريقيين"],
+                  ["/for-parents", lang === "en" ? "For parents" : "لأولياء الأمور"],
+                  ["/for-schools", lang === "en" ? "For flight schools" : "لمدارس الطيران"],
+                ] as const
+              ).map(([href, label]) => (
+                <li key={href}>
+                  <Link href={localHref(lang, href)} className="hover:text-nino-orange">
+                    {label}
+                  </Link>
+                </li>
+              ))}
             </ul>
           </div>
           <div>

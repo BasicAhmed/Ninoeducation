@@ -18,3 +18,14 @@ export function formatUsdRange(minUsd: number, maxUsd: number) {
   }
   return `$${formatUsd(minUsd)}–${formatUsd(maxUsd)}`;
 }
+
+// Rand amounts for South African students. Approximate: school fees are
+// set in USD on Nino and the rand floats, so ZAR figures are always shown
+// as "≈". Update ZAR_PER_USD in Vercel when the rate moves a lot.
+export const ZAR_PER_USD = Number(process.env.ZAR_PER_USD) || 17.4;
+
+export const toZar = (usd: number) => Math.round((usd * ZAR_PER_USD) / 1000) * 1000;
+export const zar = (usd: number) => `R${toZar(usd).toLocaleString("en-ZA").replace(/,/g, " ")}`;
+
+/** South African citizens/residents: no study visa, rand budgets, local funding. */
+export const isLocal = (p: { country?: string }) => p.country === "ZA";

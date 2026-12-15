@@ -14,6 +14,7 @@ import { PassportUpload } from "@/components/advisor/PassportUpload";
 import type { PassportChecks } from "@/lib/advisor/passport";
 import { SendToSchools } from "@/components/advisor/SendToSchools";
 import { OpenAdvisorButton } from "@/components/advisor/OpenAdvisorButton";
+import { isLocal, zar } from "@/lib/currency";
 import { SITE_URL } from "@/lib/constants";
 
 export const dynamic = "force-dynamic";
@@ -41,6 +42,9 @@ const T = {
     housingCost: "السكن",
     living: "المعيشة",
     extras: "التأشيرة والفحص الطبي والمصاريف",
+    extrasLocal: "الفحص الطبي والاختبارات والمواد",
+    parentsTextLocal:
+      "نينو إديوكيشن خدمة مجانية للطالب؛ المدرسة هي التي تدفع لنا. نرشح المدارس حسب احتياج ابنك وميزانيته، ونتابع معه من التقديم حتى التسجيل.",
     total: "الإجمالي التقديري",
     next: "خطواتك القادمة",
     finish: "أكمل ملفك مع نينو",
@@ -73,6 +77,9 @@ const T = {
     housingCost: "Housing",
     living: "Living costs",
     extras: "Visa, medical and admin",
+    extrasLocal: "Medical, exams and materials",
+    parentsTextLocal:
+      "Nino Education is free for students; schools pay us. We recommend schools based on your child's needs and budget, and support them from application to enrolment. Contact us directly with any question.",
     total: "Estimated total",
     next: "Your next steps",
     finish: "Finish your profile with Nino",
@@ -122,6 +129,9 @@ export default async function PlanPage({ params }: { params: Promise<{ id: strin
     refs.some((r) => ["enrolled", "paid", "invoiced"].includes(r.status)),
   ];
   const top = plan.schools[0];
+  // South Africans: rand amounts, no visa.
+  const local = isLocal(plan.profile);
+  const money = (n: number) => (local ? `≈ ${zar(n)}` : usd(n));
 
   return (
     <>
@@ -227,7 +237,7 @@ export default async function PlanPage({ params }: { params: Promise<{ id: strin
                       {i + 1}. {ar ? s.nameAr : s.name}
                     </h3>
                     <span className="font-semibold text-nino-orange">
-                      {t.from} {usd(s.priceMinUsd)}
+                      {t.from} {money(s.priceMinUsd)}
                     </span>
                   </div>
                   <p className="mt-1 text-sm text-nino-ink/60">
@@ -252,10 +262,10 @@ export default async function PlanPage({ params }: { params: Promise<{ id: strin
               </p>
               <dl className="mt-4 divide-y divide-nino-line text-[15px]">
                 {[
-                  [t.tuition, `${usd(top.budget.tuitionMin)} – ${usd(top.budget.tuitionMax)}`],
-                  [t.housingCost, usd(top.budget.housing)],
-                  [t.living, usd(top.budget.living)],
-                  [t.extras, usd(top.budget.extras)],
+                  [t.tuition, `${money(top.budget.tuitionMin)} – ${money(top.budget.tuitionMax)}`],
+                  [t.housingCost, money(top.budget.housing)],
+                  [t.living, money(top.budget.living)],
+                  [local ? t.extrasLocal : t.extras, money(top.budget.extras)],
                 ].map(([k, v]) => (
                   <div key={k} className="flex justify-between py-2.5">
                     <dt>{k}</dt>
@@ -266,7 +276,7 @@ export default async function PlanPage({ params }: { params: Promise<{ id: strin
               <div className="mt-3 flex justify-between rounded-xl bg-nino-ink px-4 py-3 text-white">
                 <span className="font-semibold">{t.total}</span>
                 <span dir="ltr" className="font-semibold text-nino-orange">
-                  {usd(top.budget.totalMin)} – {usd(top.budget.totalMax)}
+                  {money(top.budget.totalMin)} – {money(top.budget.totalMax)}
                 </span>
               </div>
             </section>
@@ -288,7 +298,7 @@ export default async function PlanPage({ params }: { params: Promise<{ id: strin
 
           <section className="rounded-2xl bg-nino-ink p-6 text-white">
             <h2 className="font-display text-xl">{t.parents}</h2>
-            <p className="mt-2 text-white/75">{t.parentsText}</p>
+            <p className="mt-2 text-white/75">{local ? t.parentsTextLocal : t.parentsText}</p>
             <OpenAdvisorButton label={ar ? "اسأل نينو أي سؤال" : "Ask Nino anything"} sessionId={plan.sessionId} />
           </section>
         </div>

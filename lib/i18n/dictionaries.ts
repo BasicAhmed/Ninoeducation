@@ -109,7 +109,7 @@ export const dictionaries = {
     footer: {
       brand: "نينو إديوكيشن",
       tagline:
-        "نساعد الطلاب الدوليين على الدراسة والتدرب ليصبحوا طيارين في جنوب أفريقيا، دون أي رسوم على الطالب.",
+        "منصة واحدة تجمع طياري المستقبل وعائلاتهم ومدارس الطيران المعتمدة من SACAA: للطلاب الدوليين والجنوب أفريقيين، ومجانية لكل طالب.",
       linksHeading: "روابط",
       track: "تتبّع طلبك",
       guide: "دليل الدراسة في جنوب أفريقيا",
@@ -897,7 +897,7 @@ export const dictionaries = {
     footer: {
       brand: "Nino Education",
       tagline:
-        "We help international students study and train to become pilots in South Africa, with no fees to the student.",
+        "One platform connecting future pilots, their families and SACAA flight schools: international students and South Africans, free for every student.",
       linksHeading: "Links",
       track: "Track Your Application",
       guide: "Study Guide: South Africa",

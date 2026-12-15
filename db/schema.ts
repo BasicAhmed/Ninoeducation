@@ -398,3 +398,18 @@ export const schoolCampaigns = pgTable("school_campaigns", {
   sentCount: integer("sent_count").notNull().default(0),
   createdAt: text("created_at").notNull(),
 });
+
+// Flight schools asking to join Nino (from /for-schools).
+export const partnerRequests = pgTable("partner_requests", {
+  id: text("id").primaryKey(),
+  schoolName: text("school_name").notNull(),
+  contactName: text("contact_name").notNull(),
+  role: text("role"),
+  email: text("email").notNull(),
+  phone: text("phone"),
+  city: text("city"),
+  website: text("website"),
+  message: text("message"),
+  status: text("status").notNull().default("new"), // new | contacted | onboarded | declined
+  createdAt: text("created_at").notNull(),
+});

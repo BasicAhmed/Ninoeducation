@@ -41,6 +41,8 @@ export function mergeProfile(current: StudentProfile, input: Record<string, unkn
   for (const key of KEYS) {
     const v = input[key];
     if (v === undefined || v === null || v === "") continue;
+    // After passport verification the name is the passport's legal name.
+    if (key === "name" && current.passportVerified && current.name) continue;
     switch (key) {
       case "age":
       case "budgetUsd":

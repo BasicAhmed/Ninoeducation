@@ -15,6 +15,9 @@ export function MobileNav({ lang, tone = "dark" }: { lang: Lang; tone?: "dark" |
     { href: "/accommodation", label: t.accommodation },
     { href: "/quiz", label: t.quiz },
     { href: "/calculator", label: t.calculator },
+    { href: "/become-a-pilot", label: lang === "en" ? "For South Africans" : "للجنوب أفريقيين" },
+    { href: "/for-parents", label: lang === "en" ? "For parents" : "لأولياء الأمور" },
+    { href: "/for-schools", label: lang === "en" ? "For flight schools" : "لمدارس الطيران" },
   ];
 
   return (

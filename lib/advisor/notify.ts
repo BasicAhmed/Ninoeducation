@@ -89,6 +89,12 @@ export async function notifyStudent(
     const p = plan.profile as StudentProfile;
     const first = plan.studentName.split(/\s+/)[0] || plan.studentName;
     const c = copy(lang, ev, first, x);
+    // South Africans don't need a visa or flights.
+    if (ev === "enrolled" && p.country === "ZA")
+      c.body =
+        lang === "ar"
+          ? `تم تسجيلك في ${x.school}. فريق نينو معك حتى أول رحلة تدريب. مبروك!`
+          : `You're enrolled at ${x.school}. Nino's team is with you all the way to your first training flight. Congratulations!`;
 
     if (plan.applicationId) {
       await db.insert(applicationEvents).values({

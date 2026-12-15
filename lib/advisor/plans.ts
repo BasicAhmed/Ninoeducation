@@ -1,10 +1,10 @@
 import { randomBytes } from "crypto";
 import { eq, inArray } from "drizzle-orm";
 import { db } from "@/db/client";
-import { flightSchools, pilotPlans } from "@/db/schema";
+import { advisorSessions, applications, flightSchools, pilotPlans } from "@/db/schema";
 import { COUNTRIES } from "@/lib/countries";
-import { budgetFor } from "./matching";
-import type { StudentProfile } from "./profile";
+import { budgetFor, cheapestFit } from "./matching";
+import { readiness, type StudentProfile } from "./profile";
 
 export type PlanSchool = {
   id: string;
@@ -111,7 +111,7 @@ export async function getPlan(id: string): Promise<PlanView | null> {
         hasAccommodation: s.hasAccommodation,
         contactEmail: s.contactEmail,
         reason: pick.reason,
-        budget: budgetFor({ priceMinUsd: s.priceMinUsd, priceMaxUsd: s.priceMaxUsd, durationMonths }, profile.accommodationNeeded !== false),
+        budget: budgetFor({ priceMinUsd: s.priceMinUsd, priceMaxUsd: s.priceMaxUsd, durationMonths }, profile.country === "ZA" ? profile.accommodationNeeded === true : profile.accommodationNeeded !== false, profile.country === "ZA"),
       };
     })
     .filter((x): x is PlanSchool => x !== null);
@@ -132,4 +132,51 @@ export async function getPlan(id: string): Promise<PlanView | null> {
     studentSignedName: row.studentSignedName,
     createdAt: row.createdAt,
   };
+}
+
+/**
+ * Mark a plan's passport as verified, in both the plan and the chat
+ * session, each merged into its own latest profile (the chat may have
+ * learned more since the plan was made). Adopts the passport's legal
+ * name so schools, agreements and visa paperwork all match it.
+ */
+export async function markPassportVerified(planId: string, x: { legalName?: string | null; age?: number } = {}) {
+  const [plan] = await db.select().from(pilotPlans).where(eq(pilotPlans.id, planId)).limit(1);
+  if (!plan) return null;
+  const now = new Date().toISOString();
+  const legal = x.legalName ? x.legalName.toLowerCase().replace(/\b\p{L}/gu, (c) => c.toUpperCase()).trim() : null;
+  const patch = { passportVerified: true, ...(legal ? { name: legal } : {}), ...(x.age ? { age: x.age } : {}) };
+
+  let sessionProfile: StudentProfile | null = null;
+  if (plan.sessionId) {
+    const [s] = await db.select({ profile: advisorSessions.profile }).from(advisorSessions).where(eq(advisorSessions.id, plan.sessionId)).limit(1);
+    if (s) sessionProfile = { ...(s.profile as StudentProfile), ...patch };
+  }
+  const planProfile = { ...(plan.profile as StudentProfile), ...(sessionProfile ?? {}), ...patch };
+  await db
+    .update(pilotPlans)
+    .set({ profile: planProfile, ...(legal ? { studentName: legal } : {}), updatedAt: now })
+    .where(eq(pilotPlans.id, planId));
+  if (legal && plan.applicationId) await db.update(applications).set({ fullName: legal, updatedAt: now }).where(eq(applications.id, plan.applicationId));
+  if (plan.sessionId && sessionProfile) {
+    const r = readiness(sessionProfile, await cheapestFit(sessionProfile));
+    await db
+      .update(advisorSessions)
+      .set({ profile: sessionProfile, score: r.score, tier: r.tier, updatedAt: now })
+      .where(eq(advisorSessions.id, plan.sessionId));
+  }
+  return planProfile;
+}
+
+/** Keep the plan's copy of the profile in step with the chat. */
+export async function syncPlanProfile(planId: string, profile: StudentProfile) {
+  const [plan] = await db.select({ profile: pilotPlans.profile, studentName: pilotPlans.studentName }).from(pilotPlans).where(eq(pilotPlans.id, planId)).limit(1);
+  if (!plan) return;
+  const current = plan.profile as StudentProfile;
+  const verified = Boolean(current.passportVerified || profile.passportVerified);
+  const next = { ...current, ...profile, passportVerified: verified, ...(verified && current.name ? { name: current.name } : {}) };
+  await db
+    .update(pilotPlans)
+    .set({ profile: next, ...(!verified && profile.name ? { studentName: profile.name } : {}), updatedAt: new Date().toISOString() })
+    .where(eq(pilotPlans.id, planId));
 }

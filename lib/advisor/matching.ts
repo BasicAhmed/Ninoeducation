@@ -24,6 +24,8 @@ export type SchoolMatch = {
 
 // Living-cost assumptions shared with the cost calculator.
 export const LIVING = { housingPerMonth: 330, livingPerMonth: 250, extras: 1900 };
+// South Africans: no visa or flights; medical, exams and materials only.
+export const LIVING_LOCAL = { extras: 900 };
 
 const NEEDS: Record<string, string> = {
   PPL: "PPL",
@@ -33,7 +35,9 @@ const NEEDS: Record<string, string> = {
 };
 
 export async function matchSchools(p: StudentProfile, limit = 5): Promise<SchoolMatch[]> {
-  const all = (await getPublishedSchools()).filter((s) => s.acceptsInternational);
+  // South Africans can join any school; internationals only schools that take them.
+  const local = p.country === "ZA";
+  const all = (await getPublishedSchools()).filter((s) => local || s.acceptsInternational);
   const need = p.licenceGoal ? NEEDS[p.licenceGoal] : undefined;
   const city = p.cityPref && p.cityPref !== "any" ? CITIES.find((c) => c.slug === p.cityPref) : undefined;
 
@@ -100,7 +104,8 @@ export async function cheapestFit(p: StudentProfile) {
 }
 
 /** Full budget for one school: tuition range plus living costs. */
-export function budgetFor(s: { priceMinUsd: number; priceMaxUsd: number; durationMonths: string }, housing = true) {
+export function budgetFor(s: { priceMinUsd: number; priceMaxUsd: number; durationMonths: string }, housing = true, local = false) {
+  const extras = local ? LIVING_LOCAL.extras : LIVING.extras;
   const [lo, hi] = s.durationMonths.split("-").map(Number);
   const months = Math.round((lo + hi) / 2) || 14;
   const housingTotal = housing ? LIVING.housingPerMonth * months : 0;
@@ -111,8 +116,8 @@ export function budgetFor(s: { priceMinUsd: number; priceMaxUsd: number; duratio
     tuitionMax: s.priceMaxUsd,
     housing: housingTotal,
     living,
-    extras: LIVING.extras,
-    totalMin: s.priceMinUsd + housingTotal + living + LIVING.extras,
-    totalMax: s.priceMaxUsd + housingTotal + living + LIVING.extras,
+    extras,
+    totalMin: s.priceMinUsd + housingTotal + living + extras,
+    totalMax: s.priceMaxUsd + housingTotal + living + extras,
   };
 }

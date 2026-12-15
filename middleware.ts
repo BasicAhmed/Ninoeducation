@@ -35,6 +35,20 @@ export function middleware(request: NextRequest) {
     return NextResponse.rewrite(url, { request: { headers: requestHeaders } });
   }
 
+  // South Africans arriving on the Arabic homepage get the English site,
+  // unless they chose a language themselves. Crawlers are left alone so
+  // Google keeps indexing both versions.
+  if (
+    pathname === "/" &&
+    request.headers.get("x-vercel-ip-country") === "ZA" &&
+    !request.cookies.get("lang") &&
+    !/bot|crawl|spider|slurp|preview/i.test(request.headers.get("user-agent") ?? "")
+  ) {
+    const url = request.nextUrl.clone();
+    url.pathname = "/en";
+    return NextResponse.redirect(url, 307);
+  }
+
   return NextResponse.next();
 }
 

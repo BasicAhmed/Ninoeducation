@@ -5,9 +5,10 @@ import { pilotPlans } from "@/db/schema";
 import { SITE_URL } from "@/lib/constants";
 import { cheapestFit, matchSchools, budgetFor } from "./matching";
 import { mergeProfile, readiness, type StudentProfile } from "./profile";
-import { savePlan } from "./plans";
+import { savePlan, syncPlanProfile } from "./plans";
 import { sendPlanWelcome, syncApplication } from "./leads";
 import { recordSignals } from "@/lib/school-ops/signals";
+import { zar } from "@/lib/currency";
 
 // The advisor's tools. The model decides when to call them; the code
 // here does all the real work (database, scoring, emails), so the model
@@ -24,11 +25,11 @@ export const TOOLS: Anthropic.Tool[] = [
         name: { type: "string", description: "Full name" },
         email: { type: "string" },
         whatsapp: { type: "string", description: "WhatsApp number with country code" },
-        country: { type: "string", description: "ISO 3166-1 alpha-2 code of nationality, e.g. SA, AE, EG, IN, JO" },
+        country: { type: "string", description: "ISO 3166-1 alpha-2 code of nationality. Careful: Saudi Arabia = SA, South Africa = ZA. Others e.g. AE, EG, IN, JO, SD" },
         age: { type: "number" },
         licenceGoal: { type: "string", enum: ["PPL", "CPL", "CPL_IR", "ATPL_INTEGRATED", "undecided"] },
         currentLevel: { type: "string", enum: ["none", "student_pilot", "ppl", "cpl"] },
-        budgetUsd: { type: "number", description: "Total training budget in USD (convert from local currency if needed)" },
+        budgetUsd: { type: "number", description: "Total training budget in USD. Convert from local currency (for rand use about R17.4 per USD)" },
         funding: { type: "string", enum: ["self", "family", "sponsor", "loan", "unsure"] },
         english: { type: "string", enum: ["basic", "good", "fluent"] },
         medical: { type: "string", enum: ["none", "glasses", "concern", "unknown"] },
@@ -101,6 +102,7 @@ export async function runTool(
   switch (name) {
     case "update_profile": {
       state.profile = mergeProfile(state.profile, input);
+      if (state.planId) await syncPlanProfile(state.planId, state.profile);
       const r = readiness(state.profile, await cheapestFit(state.profile));
       state.score = r.score;
       state.tier = r.tier;
@@ -110,7 +112,7 @@ export async function runTool(
     case "find_schools": {
       const matches = await matchSchools(state.profile, 5);
       if (!matches.length) return { result: { schools: [], note: "No matching schools in the database right now. Offer a free call with the team instead." } };
-      await recordSignals(matches.map((m) => m.slug), "matched", { planId: state.planId ?? state.id, verified: state.profile.passportVerified, country: state.profile.country });
+      await recordSignals(matches.map((m) => m.slug), "matched", { planId: state.id, verified: state.profile.passportVerified, country: state.profile.country });
       return {
         result: {
           schools: matches.map((m) => ({
@@ -125,7 +127,8 @@ export async function runTool(
             accommodation: m.hasAccommodation,
             nextIntake: m.nextIntake,
             fitFacts: m.facts,
-            fullBudgetUsd: (({ totalMin, totalMax }) => `${totalMin}-${totalMax}`)(budgetFor(m, state.profile.accommodationNeeded !== false)),
+            fullBudgetUsd: (({ totalMin, totalMax }) => `${totalMin}-${totalMax}`)(budgetFor(m, state.profile.accommodationNeeded !== false, state.profile.country === "ZA")),
+            ...(state.profile.country === "ZA" ? { fullBudgetZar: (({ totalMin, totalMax }) => `${zar(totalMin)}-${zar(totalMax)}`)(budgetFor(m, state.profile.accommodationNeeded === true, true)), tuitionZar: `${zar(m.priceMinUsd)}-${zar(m.priceMaxUsd)}` } : {}),
             page: `${SITE_URL}${state.lang === "en" ? "/en" : ""}/schools/${m.slug}`,
           })),
         },

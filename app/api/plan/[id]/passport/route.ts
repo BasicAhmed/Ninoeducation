@@ -2,11 +2,9 @@ import { randomUUID } from "crypto";
 import { and, eq, gt, sql } from "drizzle-orm";
 import { after } from "next/server";
 import { db } from "@/db/client";
-import { advisorSessions, applications, pilotPlans, studentDocuments } from "@/db/schema";
-import { getPlan } from "@/lib/advisor/plans";
+import { studentDocuments } from "@/db/schema";
+import { getPlan, markPassportVerified } from "@/lib/advisor/plans";
 import { verifyPassport, storageAdmin, PASSPORT_BUCKET } from "@/lib/advisor/passport";
-import { readiness } from "@/lib/advisor/profile";
-import { cheapestFit } from "@/lib/advisor/matching";
 import { sendEmail } from "@/lib/email";
 import { ADMIN_NOTIFICATION_EMAIL, SITE_URL } from "@/lib/constants";
 import { AdvisorAdminAlertEmail } from "@/emails/AdvisorAdminAlert";
@@ -104,25 +102,10 @@ async function handle(req: Request, { params }: { params: Promise<{ id: string }
   });
 
   if (result.status === "verified") {
-    // From now on use the legal name exactly as on the passport, so
-    // schools, agreements and the visa paperwork all match it.
-    const legal = result.checks.nameOnPassport
-      ? result.checks.nameOnPassport.toLowerCase().replace(/\b\p{L}/gu, (c) => c.toUpperCase()).trim()
-      : null;
-    const age = ageFrom(result.checks.data?.birthDate ?? result.checks.birthDate);
-    const profile = { ...plan.profile, passportVerified: true, ...(legal ? { name: legal } : {}), ...(age ? { age } : {}) };
-    await db
-      .update(pilotPlans)
-      .set({ profile, ...(legal ? { studentName: legal } : {}), updatedAt: now })
-      .where(eq(pilotPlans.id, id));
-    if (legal && plan.applicationId) await db.update(applications).set({ fullName: legal, updatedAt: now }).where(eq(applications.id, plan.applicationId));
-    if (plan.sessionId) {
-      const r = readiness(profile, await cheapestFit(profile));
-      await db
-        .update(advisorSessions)
-        .set({ profile, score: r.score, tier: r.tier, updatedAt: now })
-        .where(eq(advisorSessions.id, plan.sessionId));
-    }
+    await markPassportVerified(id, {
+      legalName: result.checks.nameOnPassport,
+      age: ageFrom(result.checks.data?.birthDate ?? result.checks.birthDate),
+    });
   }
 
   const d = result.checks.data;

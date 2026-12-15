@@ -32,6 +32,8 @@ import { Testimonials } from "@/components/Testimonials";
 import { Reveal } from "@/components/Reveal";
 import { CountUpNumber } from "@/components/CountUpNumber";
 import { JourneyHub } from "@/components/home/JourneyHub";
+import { Ecosystem } from "@/components/home/Ecosystem";
+import { CITIES, NATIONALITIES } from "@/lib/landing-data";
 import { AuroraBackdrop } from "@/components/motion/AuroraBackdrop";
 import { PointerGlow } from "@/components/motion/PointerGlow";
 import { getLang } from "@/lib/i18n/get-lang";
@@ -133,9 +135,9 @@ export default async function Home() {
     },
     description:
       lang === "en"
-        ? "Free advisory service helping international students study aviation in South Africa: find, compare and apply to SACAA-approved flight schools."
+        ? "Free advisory service helping international students and South Africans become pilots: find, compare and apply to SACAA-approved flight schools in South Africa."
         : "استشارات مجانية تساعد الطلاب الدوليين على دراسة الطيران في جنوب أفريقيا، من خلال إيجاد ومقارنة والتقديم لأفضل مدارس الطيران المعتمدة من SACAA.",
-    areaServed: "Arab world, India",
+    areaServed: ["Arab world", "India", "Africa", "South Africa"],
     knowsAbout: "Flight training enrollment, SACAA-licensed flight schools in South Africa",
   };
 
@@ -321,6 +323,15 @@ export default async function Home() {
             </Reveal>
             <Reveal delay={100}>
               <JourneyHub t={h} lang={lang} />
+            </Reveal>
+          </div>
+        </section>
+
+        {/* 2b. The ecosystem: one door per audience */}
+        <section id="ecosystem" className="bg-nino-cream pb-24">
+          <div className="mx-auto max-w-6xl px-5 sm:px-6">
+            <Reveal>
+              <Ecosystem lang={lang} schools={schools.length} cities={CITIES.length} countries={NATIONALITIES.length + 1} />
             </Reveal>
           </div>
         </section>
