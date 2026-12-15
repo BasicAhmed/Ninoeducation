@@ -45,7 +45,7 @@ export function EmailLayout({
                 margin: 0,
               }}
             >
-              نينو إديوكيشن
+              {lang === "en" ? "Nino Education" : "نينو إديوكيشن"}
               <span style={{ color: COLORS.orange }}> ✈</span>
             </Text>
           </Section>

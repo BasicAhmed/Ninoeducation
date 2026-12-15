@@ -7,6 +7,7 @@ import { cheapestFit, matchSchools, budgetFor } from "./matching";
 import { mergeProfile, readiness, type StudentProfile } from "./profile";
 import { savePlan } from "./plans";
 import { sendPlanWelcome, syncApplication } from "./leads";
+import { recordSignals } from "@/lib/school-ops/signals";
 
 // The advisor's tools. The model decides when to call them; the code
 // here does all the real work (database, scoring, emails), so the model
@@ -109,6 +110,7 @@ export async function runTool(
     case "find_schools": {
       const matches = await matchSchools(state.profile, 5);
       if (!matches.length) return { result: { schools: [], note: "No matching schools in the database right now. Offer a free call with the team instead." } };
+      await recordSignals(matches.map((m) => m.slug), "matched", { planId: state.planId ?? state.id, verified: state.profile.passportVerified, country: state.profile.country });
       return {
         result: {
           schools: matches.map((m) => ({
@@ -146,6 +148,7 @@ export async function runTool(
         nextSteps: (input.nextSteps as string[]) ?? [],
       });
       state.planId = planId;
+      await recordSignals(schools.map((s) => s.slug), "in_plan", { planId, verified: state.profile.passportVerified, country: state.profile.country });
       const url = `${SITE_URL}/plan/${planId}`;
       // Already registered? Send the PDF now.
       if (state.applicationId) {

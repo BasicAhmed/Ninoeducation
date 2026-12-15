@@ -47,3 +47,9 @@ export async function isAdminAuthenticated() {
   const token = jar.get(COOKIE_NAME)?.value;
   return Boolean(token) && token === expectedToken();
 }
+
+/** For server actions and route handlers: true when the admin cookie is valid. */
+export async function isAdmin() {
+  const jar = await cookies();
+  return jar.get(COOKIE_NAME)?.value === expectedToken() && Boolean(process.env.ADMIN_PASSWORD);
+}

@@ -365,3 +365,24 @@ ALTER TABLE "referrals" ADD COLUMN "signer_role" text;
 ALTER TABLE "referrals" ADD COLUMN "signer_email" text;
 ALTER TABLE "referrals" ADD COLUMN "signature_png" text;
 ALTER TABLE "referrals" ADD COLUMN "agreement_hash" text;
+-- Nino: school operations (AI school finder, demand signals, reports, campaigns)
+ALTER TABLE flight_schools ADD COLUMN IF NOT EXISTS phone text;
+ALTER TABLE flight_schools ADD COLUMN IF NOT EXISTS contact_name text;
+ALTER TABLE flight_schools ADD COLUMN IF NOT EXISTS ai_findings jsonb;
+ALTER TABLE flight_schools ADD COLUMN IF NOT EXISTS info_checked_at text;
+ALTER TABLE flight_schools ADD COLUMN IF NOT EXISTS portal_token text;
+ALTER TABLE flight_schools ADD COLUMN IF NOT EXISTS email_opt_out boolean NOT NULL DEFAULT false;
+CREATE TABLE IF NOT EXISTS school_signals (
+  id text PRIMARY KEY, school_slug text NOT NULL, kind text NOT NULL, plan_id text,
+  verified boolean NOT NULL DEFAULT false, country text, created_at text NOT NULL
+);
+CREATE INDEX IF NOT EXISTS school_signals_slug_created ON school_signals (school_slug, created_at);
+CREATE TABLE IF NOT EXISTS school_emails (
+  id text PRIMARY KEY, school_slug text NOT NULL, kind text NOT NULL, period text NOT NULL,
+  subject text NOT NULL, to_email text NOT NULL, status text NOT NULL, error text, created_at text NOT NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS school_emails_once ON school_emails (school_slug, kind, period);
+CREATE TABLE IF NOT EXISTS school_campaigns (
+  id text PRIMARY KEY, template text NOT NULL, subject text NOT NULL, body text NOT NULL,
+  sent_count integer NOT NULL DEFAULT 0, created_at text NOT NULL
+);

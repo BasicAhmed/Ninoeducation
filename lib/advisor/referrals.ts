@@ -13,6 +13,7 @@ import { cheapestFit } from "./matching";
 import { getPlan, newToken } from "./plans";
 import { readiness, referralReady, type StudentProfile } from "./profile";
 import type { PassportChecks } from "./passport";
+import { recordSignals } from "@/lib/school-ops/signals";
 
 const GOAL: Record<string, string> = {
   PPL: "Private Pilot Licence (PPL)",
@@ -120,6 +121,7 @@ export async function sendReferrals(planId: string, slugs: string[]): Promise<{ 
           react: SchoolReferralEmail({ schoolName: school.nameEn || school.nameAr, facts, commissionPct: pct, token }),
         });
         results.push({ slug: school.slug, status: "sent" });
+        await recordSignals([school.slug], "referral_sent", { planId, verified: true, country: plan.profile.country });
       } else {
         // No admissions email on file: Nino's team forwards it by hand.
         await sendEmail({
@@ -161,4 +163,39 @@ export async function sendReferrals(planId: string, slugs: string[]): Promise<{ 
     await db.update(advisorSessions).set({ tier: "hot", updatedAt: now }).where(eq(advisorSessions.id, plan.sessionId));
   }
   return { ok: true, results };
+}
+
+/**
+ * Referrals made while a school had no admissions email wait as
+ * "pending_email". As soon as the school gets an email (AI finder, admin,
+ * or the school's own dashboard), they go out automatically.
+ */
+export async function deliverPendingReferrals(schoolId: string) {
+  const [school] = await db.select().from(flightSchools).where(eq(flightSchools.id, schoolId));
+  if (!school?.contactEmail) return 0;
+  const waiting = await db.select().from(referrals).where(and(eq(referrals.schoolId, schoolId), eq(referrals.status, "pending_email")));
+  let sent = 0;
+  for (const ref of waiting) {
+    const plan = await getPlan(ref.planId);
+    if (!plan) continue;
+    const [doc] = await db
+      .select()
+      .from(studentDocuments)
+      .where(and(eq(studentDocuments.planId, ref.planId), eq(studentDocuments.status, "verified")))
+      .limit(1);
+    const facts = referralFacts(plan.profile, ref.referenceCode ?? "", readiness(plan.profile, await cheapestFit(plan.profile)).score, (doc?.checks as PassportChecks) ?? null, plan.studentSignedAt);
+    const r = await sendEmail({
+      to: school.contactEmail,
+      cc: ADMIN_NOTIFICATION_EMAIL,
+      replyTo: ADMIN_NOTIFICATION_EMAIL,
+      subject: schoolReferralSubject(facts, school.nameEn || school.nameAr),
+      react: SchoolReferralEmail({ schoolName: school.nameEn || school.nameAr, facts, commissionPct: ref.commissionPct, token: ref.token }),
+    });
+    if (!r.sent) continue;
+    const now = new Date().toISOString();
+    await db.update(referrals).set({ status: "sent", sentAt: now, updatedAt: now }).where(eq(referrals.id, ref.id));
+    await recordSignals([school.slug], "referral_sent", { planId: ref.planId, verified: true, country: plan.profile.country });
+    sent++;
+  }
+  return sent;
 }

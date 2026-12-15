@@ -275,7 +275,7 @@ export function AdvisorWidget({ lang }: { lang: Lang }) {
     sendRef.current = send;
   }, [send]);
 
-  if (pathname?.startsWith("/admin") || pathname?.startsWith("/r/")) return null;
+  if (pathname?.startsWith("/admin") || pathname?.startsWith("/r/") || pathname?.startsWith("/s/")) return null;
 
   // Big enough to cover the screen from wherever the circle starts.
   const radius =

@@ -20,7 +20,7 @@ export function MobileCTA({ lang, advisor = false }: { lang: Lang; advisor?: boo
 
   // /admin has its own nav; /apply has its own step-navigation bar —
   // showing this generic bar on top of either would just clash.
-  if (pathname?.startsWith("/admin") || pathname?.startsWith("/apply") || pathname?.startsWith("/r/")) return null;
+  if (pathname?.startsWith("/admin") || pathname?.startsWith("/apply") || pathname?.startsWith("/r/") || pathname?.startsWith("/s/")) return null;
 
   return (
     <div

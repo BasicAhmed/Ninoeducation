@@ -1,4 +1,4 @@
-import { pgTable, text, integer, real, boolean, jsonb } from "drizzle-orm/pg-core";
+import { pgTable, text, integer, real, boolean, jsonb, index, uniqueIndex } from "drizzle-orm/pg-core";
 
 export const flightSchools = pgTable("flight_schools", {
   id: text("id").primaryKey(),
@@ -29,6 +29,14 @@ export const flightSchools = pgTable("flight_schools", {
   nextIntakeDate: text("next_intake_date"), // optional — only shown if the school confirms a real date
   seatsAvailable: integer("seats_available"), // optional — only shown if the school confirms a real count
   contactEmail: text("contact_email"), // admissions inbox that receives Nino referrals; referrals are skipped for schools without one
+  phone: text("phone"),
+  contactName: text("contact_name"),
+  // AI school-info finder: what it found, from where, and when.
+  aiFindings: jsonb("ai_findings"),
+  infoCheckedAt: text("info_checked_at"),
+  // School self-service link (/s/[token]) for reports and updating their info.
+  portalToken: text("portal_token"),
+  emailOptOut: boolean("email_opt_out").notNull().default(false),
   createdAt: text("created_at").notNull(),
   updatedAt: text("updated_at").notNull(),
 });
@@ -344,4 +352,49 @@ export const referrals = pgTable("referrals", {
   sentAt: text("sent_at").notNull(),
   createdAt: text("created_at").notNull(),
   updatedAt: text("updated_at").notNull(),
+});
+
+// Demand signals per school: every time a student sees, gets matched
+// with, shortlists or is referred to a school. Powers the schools'
+// monthly reports and campaign numbers.
+export const schoolSignals = pgTable(
+  "school_signals",
+  {
+    id: text("id").primaryKey(),
+    schoolSlug: text("school_slug").notNull(),
+    kind: text("kind").notNull(), // profile_view | matched | in_plan | referral_sent | referral_viewed | enrolled
+    planId: text("plan_id"),
+    verified: boolean("verified").notNull().default(false), // passport-verified student
+    country: text("country"),
+    createdAt: text("created_at").notNull(),
+  },
+  (t) => [index("school_signals_slug_created").on(t.schoolSlug, t.createdAt)],
+);
+
+// Every automated or campaign email sent to a school. The unique key
+// stops the same report or campaign going twice.
+export const schoolEmails = pgTable(
+  "school_emails",
+  {
+    id: text("id").primaryKey(),
+    schoolSlug: text("school_slug").notNull(),
+    kind: text("kind").notNull(), // monthly_report | info_request | campaign
+    period: text("period").notNull(), // e.g. 2026-11, or a campaign id
+    subject: text("subject").notNull(),
+    toEmail: text("to_email").notNull(),
+    status: text("status").notNull(), // sent | failed
+    error: text("error"),
+    createdAt: text("created_at").notNull(),
+  },
+  (t) => [uniqueIndex("school_emails_once").on(t.schoolSlug, t.kind, t.period)],
+);
+
+// Campaigns written in the admin and sent to all schools.
+export const schoolCampaigns = pgTable("school_campaigns", {
+  id: text("id").primaryKey(),
+  template: text("template").notNull(), // demand | info_update | custom
+  subject: text("subject").notNull(),
+  body: text("body").notNull(),
+  sentCount: integer("sent_count").notNull().default(0),
+  createdAt: text("created_at").notNull(),
 });

@@ -16,6 +16,8 @@ import { agreementHash, recordFromReferral, studentRecord, validSignature } from
 import { renderAgreementPdf, renderStudentAgreementPdf } from "@/lib/pdf/AgreementPdf";
 import { storageAdmin, PASSPORT_BUCKET } from "./passport";
 import type { StudentProfile } from "./profile";
+import { recordSignals } from "@/lib/school-ops/signals";
+import { deliverPendingReferrals } from "./referrals";
 
 // ---------------- Student: send profile to schools ----------------
 
@@ -215,6 +217,7 @@ export async function updateReferralAction(formData: FormData) {
   if (status === "enrolled" && ref.status !== "enrolled") {
     const [school] = await db.select().from(flightSchools).where(eq(flightSchools.id, ref.schoolId));
     const [planRow] = await db.select({ lang: pilotPlans.lang }).from(pilotPlans).where(eq(pilotPlans.id, ref.planId));
+    if (school) await recordSignals([school.slug], "enrolled", { planId: ref.planId, verified: true });
     await notifyStudent(ref.planId, "enrolled", { school: (planRow?.lang === "en" ? school?.nameEn : school?.nameAr) ?? "" });
   }
   if (status === "enrolled" && ref.applicationId) {
@@ -258,5 +261,6 @@ export async function saveSchoolContactEmail(formData: FormData) {
     .update(flightSchools)
     .set({ contactEmail: email && email.includes("@") ? email : null, updatedAt: new Date().toISOString() })
     .where(eq(flightSchools.id, id));
+  if (email) await deliverPendingReferrals(id).catch((e) => console.error("[referrals] deliver:", e));
   revalidatePath("/admin/referrals");
 }

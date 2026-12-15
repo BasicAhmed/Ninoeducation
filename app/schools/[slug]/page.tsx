@@ -12,6 +12,7 @@ import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
 import { getLang } from "@/lib/i18n/get-lang";
 import { dictionaries } from "@/lib/i18n/dictionaries";
+import { SchoolViewBeacon } from "@/components/SchoolViewBeacon";
 
 export const dynamic = "force-dynamic";
 
@@ -90,6 +91,7 @@ export default async function SchoolProfilePage({
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
       <SiteHeader />
+      <SchoolViewBeacon slug={school.slug} />
       <main className="flex-1">
         {/* Hero */}
         <section className={`border-b border-nino-line bg-nino-cream ${!school.heroImageUrl ? "pt-24" : ""}`}>

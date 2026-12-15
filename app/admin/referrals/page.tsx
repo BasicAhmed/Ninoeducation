@@ -4,8 +4,11 @@ import { applications, flightSchools, referrals } from "@/db/schema";
 import { saveSchoolContactEmail, updateReferralAction } from "@/lib/advisor/actions";
 import type { CommissionLine } from "@/lib/advisor/commission";
 import { SITE_URL } from "@/lib/constants";
+import { SchoolInfoFinder } from "@/components/admin/SchoolInfoFinder";
+import type { SchoolFindings } from "@/lib/school-ops/enrich";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 60;
 
 const STATUS: Record<string, string> = {
   sent: "أُرسلت",
@@ -117,7 +120,15 @@ export default async function AdminReferralsPage() {
       </div>
 
       <h2 className="mt-12 font-display text-2xl">إيميلات القبول للمدارس</h2>
-      <p className="mt-1 text-sm text-nino-ink/60">الإحالات تُرسل تلقائيًا لهذا الإيميل. بدون إيميل، يصلك تنبيه لترسلها يدويًا.</p>
+      <p className="mt-1 text-sm text-nino-ink/60">الإحالات تُرسل تلقائيًا لهذا الإيميل. الإحالات المنتظرة تُرسل فور إضافة إيميل المدرسة.</p>
+      <div className="mt-4">
+        <SchoolInfoFinder
+          schools={schools
+            .filter((s) => s.status === "published")
+            .map((s) => ({ slug: s.slug, name: s.nameEn || s.nameAr, email: s.contactEmail, priceMin: s.priceMinUsd, priceMax: s.priceMaxUsd, findings: (s.aiFindings as SchoolFindings | null) ?? null }))}
+        />
+      </div>
+      <h3 className="mt-6 font-medium">إدخال يدوي</h3>
       <div className="mt-4 space-y-2">
         {schools.map((s) => (
           <form key={s.id} action={saveSchoolContactEmail} className="flex flex-wrap items-center gap-2 rounded-xl bg-white px-4 py-2 text-sm">
