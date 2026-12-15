@@ -3,6 +3,7 @@ import { db } from "@/db/client";
 import { flightSchools, partnerRequests, schoolCampaigns, schoolEmails } from "@/db/schema";
 import { SchoolInfoFinder } from "@/components/admin/SchoolInfoFinder";
 import { CampaignComposer } from "@/components/admin/CampaignComposer";
+import { OfferToggle } from "@/components/admin/OfferToggle";
 import { CAMPAIGN_TEMPLATES, reachableSchools } from "@/lib/school-ops/outreach";
 import { EMPTY_STATS, monthLabel, monthRange, previousMonth, statsBySchool } from "@/lib/school-ops/signals";
 import type { SchoolFindings } from "@/lib/school-ops/enrich";
@@ -58,7 +59,7 @@ export default async function SchoolOpsPage() {
         <table className="w-full min-w-[640px] text-sm">
           <thead className="bg-nino-ink text-white">
             <tr>
-              {["المدرسة", "مشاهدات", "مطابقات", "في الخطط", "موثّقون", "إحالات", "تسجيل", "لوحة المدرسة"].map((h) => (
+              {["المدرسة", "مشاهدات", "مطابقات", "في الخطط", "موثّقون", "إحالات", "تسجيل", "عرض مصر", "لوحة المدرسة"].map((h) => (
                 <th key={h} className="px-3 py-2.5 text-start font-medium">
                   {h}
                 </th>
@@ -77,6 +78,9 @@ export default async function SchoolOpsPage() {
                   <td className="px-3 py-2.5">{st.verifiedInterested}</td>
                   <td className="px-3 py-2.5">{st.referrals}</td>
                   <td className="px-3 py-2.5">{st.enrolled}</td>
+                  <td className="px-3 py-2.5">
+                    <OfferToggle slug={s.slug} on={s.offerEligible} />
+                  </td>
                   <td className="px-3 py-2.5">
                     {s.portalToken ? (
                       <a href={`/s/${s.portalToken}`} target="_blank" className="text-nino-orange">

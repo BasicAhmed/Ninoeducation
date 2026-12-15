@@ -9,6 +9,7 @@ import { savePlan, syncPlanProfile } from "./plans";
 import { sendParentWelcome, sendPlanWelcome, syncApplication } from "./leads";
 import { recordSignals } from "@/lib/school-ops/signals";
 import { zar } from "@/lib/currency";
+import { EGYPT_OFFER } from "@/lib/offers";
 import { CITY_EN } from "@/lib/school-text";
 
 // The advisor's tools. The model decides when to call them; the code
@@ -109,6 +110,7 @@ export type SchoolCard = {
   accommodation: boolean;
   nextIntake: string | null;
   withinBudget: boolean | null;
+  offer: boolean; // Egypt offer applies to this student at this school
   href: string;
   applyHref: string;
 };
@@ -146,6 +148,7 @@ export async function runTool(
       // The chat shows the top matches as cards; the model only comments.
       const local = state.profile.country === "ZA";
       const en = state.lang === "en";
+      const egyptOn = state.profile.country === EGYPT_OFFER.country && (!state.profile.licenceGoal || EGYPT_OFFER.goals.includes(state.profile.licenceGoal));
       const money = (lo: number, hi: number) => (local ? `${zar(lo)}–${zar(hi)}` : `$${lo.toLocaleString("en-US")}–$${hi.toLocaleString("en-US")}`);
       const cards: SchoolCard[] = matches.slice(0, 3).map((m) => {
         const b = budgetFor(m, local ? state.profile.accommodationNeeded === true : state.profile.accommodationNeeded !== false, local);
@@ -160,6 +163,7 @@ export async function runTool(
           accommodation: m.hasAccommodation,
           nextIntake: m.nextIntake ?? null,
           withinBudget: state.profile.budgetUsd ? state.profile.budgetUsd >= m.priceMinUsd : null,
+          offer: egyptOn && m.offerEligible,
           href: `${en ? "/en" : ""}/schools/${m.slug}`,
           applyHref: `${en ? "/en" : ""}/apply?school=${m.slug}`,
         };
@@ -182,6 +186,7 @@ export async function runTool(
             fullBudgetUsd: (({ totalMin, totalMax }) => `${totalMin}-${totalMax}`)(budgetFor(m, state.profile.accommodationNeeded !== false, state.profile.country === "ZA")),
             ...(state.profile.country === "ZA" ? { fullBudgetZar: (({ totalMin, totalMax }) => `${zar(totalMin)}-${zar(totalMax)}`)(budgetFor(m, state.profile.accommodationNeeded === true, true)), tuitionZar: `${zar(m.priceMinUsd)}-${zar(m.priceMaxUsd)}` } : {}),
             page: `${SITE_URL}${state.lang === "en" ? "/en" : ""}/schools/${m.slug}`,
+            ...(state.profile.country === EGYPT_OFFER.country ? { egyptOffer: m.offerEligible } : {}),
           })),
         },
       };

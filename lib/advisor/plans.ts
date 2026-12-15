@@ -18,6 +18,7 @@ export type PlanSchool = {
   durationMonths: string;
   hasAccommodation: boolean;
   contactEmail: string | null;
+  offerEligible: boolean;
   reason: string;
   budget: ReturnType<typeof budgetFor>;
 };
@@ -128,6 +129,7 @@ export async function getPlan(id: string): Promise<PlanView | null> {
         durationMonths,
         hasAccommodation: s.hasAccommodation,
         contactEmail: s.contactEmail,
+        offerEligible: s.offerEligible,
         reason: pick.reason,
         budget: budgetFor({ priceMinUsd: s.priceMinUsd, priceMaxUsd: s.priceMaxUsd, durationMonths }, profile.country === "ZA" ? profile.accommodationNeeded === true : profile.accommodationNeeded !== false, profile.country === "ZA"),
       };

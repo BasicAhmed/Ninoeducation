@@ -17,6 +17,10 @@ import { SendToSchools } from "@/components/advisor/SendToSchools";
 import { ParentInvite } from "@/components/advisor/ParentInvite";
 import { InviteFriends } from "@/components/advisor/InviteFriends";
 import { AfterAcceptance } from "@/components/advisor/AfterAcceptance";
+import { OfferCheckCard } from "@/components/OfferCheckCard";
+import { FreeServices } from "@/components/FreeServices";
+import { egyptOfferCheck } from "@/lib/offers";
+import { getPublishedSchools } from "@/lib/schools";
 import { ACCEPTED, fileKindsFor, type AfterAcceptance as AfterData } from "@/lib/advisor/after";
 import { planFiles } from "@/db/schema";
 import { REWARD_USD, inviteStats } from "@/lib/advisor/rewards";
@@ -132,6 +136,16 @@ export default async function PlanPage({ params }: { params: Promise<{ id: strin
     db.select().from(planFiles).where(eq(planFiles.planId, plan.id)),
   ]);
   const accepted = refs.some((r) => ACCEPTED.includes(r.status));
+  const allSchools = plan.profile.country === "EG" ? await getPublishedSchools() : [];
+  const egyptCheck = egyptOfferCheck({
+    country: plan.profile.country,
+    goal: plan.profile.licenceGoal,
+    schools: plan.schools.map((s) => ({ slug: s.slug, offerEligible: s.offerEligible })),
+    eligibleSchoolNames: allSchools.filter((s) => s.offerEligible).map((s) => (ar ? s.nameAr : s.nameEn || s.nameAr)),
+    passportVerified: passportStatus === "verified",
+    sentThroughNino: refs.length > 0,
+    stage: "plan",
+  });
   const missingInfo = ready.missing.filter((m) => m !== "passportVerified");
 
   const stageDone = [
@@ -221,6 +235,9 @@ export default async function PlanPage({ params }: { params: Promise<{ id: strin
             </section>
           )}
 
+          {/* Egypt offer: where this student stands */}
+          <OfferCheckCard lang={plan.lang} check={egyptCheck} />
+
           {/* After a school says yes: documents, deposit, arrival */}
           {accepted && (
             <AfterAcceptance
@@ -231,6 +248,7 @@ export default async function PlanPage({ params }: { params: Promise<{ id: strin
               after={(plan.afterAcceptance as AfterData | null) ?? null}
               local={local}
               flyrateUrl={process.env.FLYRATE_URL || null}
+              egyptOffer={egyptCheck.applies && egyptCheck.eligible && refs.some((r) => ACCEPTED.includes(r.status) && plan.schools.some((s) => s.offerEligible && s.id === r.schoolId))}
             />
           )}
 
@@ -325,6 +343,8 @@ export default async function PlanPage({ params }: { params: Promise<{ id: strin
               </ol>
             </section>
           )}
+
+          <FreeServices lang={plan.lang} compact />
 
           {inviteCode && (
             <InviteFriends

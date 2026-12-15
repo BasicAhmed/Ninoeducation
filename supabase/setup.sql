@@ -412,3 +412,5 @@ ALTER TABLE pilot_plans ADD COLUMN IF NOT EXISTS invite_code text;
 ALTER TABLE pilot_plans ADD COLUMN IF NOT EXISTS referred_by text;
 ALTER TABLE pilot_plans ADD COLUMN IF NOT EXISTS reward_status text;
 ALTER TABLE pilot_plans ADD COLUMN IF NOT EXISTS after_acceptance jsonb;
+
+ALTER TABLE flight_schools ADD COLUMN IF NOT EXISTS offer_eligible boolean NOT NULL DEFAULT false;

@@ -381,6 +381,7 @@ export async function reportArrivalAction(planId: string, _prev: AfterState, for
     flight: String(form.get("flight") ?? "").trim().slice(0, 20) || null,
     pickup: form.get("pickup") === "on",
     housing: form.get("housing") === "on",
+    sim: form.get("sim") === "on",
     reportedAt: new Date().toISOString(),
   };
   const name = await saveAfter(planId, { arrival });
@@ -389,7 +390,7 @@ export async function reportArrivalAction(planId: string, _prev: AfterState, for
     subject: `✈️ ${name} يصل ${date}${arrival.pickup ? " · يحتاج استقبال" : ""}${arrival.housing ? " · يحتاج سكن" : ""}`,
     react: AdvisorAdminAlertEmail({
       title: "تفاصيل وصول طالب",
-      lines: [["الطالب", name ?? "—"], ["الوصول", date], ["الرحلة", arrival.flight ?? "—"], ["استقبال من المطار", arrival.pickup ? "نعم" : "لا"], ["يحتاج سكن", arrival.housing ? "نعم" : "لا"]],
+      lines: [["الطالب", name ?? "—"], ["الوصول", date], ["الرحلة", arrival.flight ?? "—"], ["استقبال من المطار", arrival.pickup ? "نعم" : "لا"], ["يحتاج سكن", arrival.housing ? "نعم" : "لا"], ["شريحة اتصال", arrival.sim ? "نعم" : "لا"], ["عرض مصر (شهر سكن مجاني)", form.get("egyptOffer") === "1" ? "نعم ✓" : "لا"]],
       ctaUrl: `${SITE_URL}/plan/${planId}`,
       ctaLabel: "افتح الخطة",
     }),

@@ -24,7 +24,7 @@ const COPY = {
     openPlan: "افتح الخطة",
     pdf: "PDF",
     registered: "تم تسجيلك! رقم رحلتك",
-    card: { tuition: "رسوم التدريب", total: "الميزانية الكاملة", months: "شهر", housing: "سكن متوفر", intake: "الدفعة القادمة", fits: "ضمن ميزانيتك", above: "أعلى من ميزانيتك", view: "تفاصيل", apply: "قدّم", ask: "لماذا هذه؟", why: (n: string) => `لماذا تناسبني ${n}؟`, best: "الأنسب لك" },
+    card: { tuition: "رسوم التدريب", total: "الميزانية الكاملة", months: "شهر", housing: "سكن متوفر", intake: "الدفعة القادمة", fits: "ضمن ميزانيتك", above: "أعلى من ميزانيتك", view: "تفاصيل", apply: "قدّم", ask: "لماذا هذه؟", why: (n: string) => `لماذا تناسبني ${n}؟`, best: "الأنسب لك", offer: "🎁 الشهر الأول سكن مجاني" },
     errors: {
       model: "حصل خطأ مؤقت. جرّب مرة ثانية.",
       rate_limited: "وصلت للحد اليومي للمحادثات. احجز مكالمة مجانية ونكمل معك.",
@@ -46,7 +46,7 @@ const COPY = {
     openPlan: "Open plan",
     pdf: "PDF",
     registered: "You're registered! Flight number",
-    card: { tuition: "Training fees", total: "Full budget", months: "months", housing: "Housing available", intake: "Next intake", fits: "Within your budget", above: "Above your budget", view: "Details", apply: "Apply", ask: "Why this one?", why: (n: string) => `Why does ${n} fit me?`, best: "Best match" },
+    card: { tuition: "Training fees", total: "Full budget", months: "months", housing: "Housing available", intake: "Next intake", fits: "Within your budget", above: "Above your budget", view: "Details", apply: "Apply", ask: "Why this one?", why: (n: string) => `Why does ${n} fit me?`, best: "Best match", offer: "🎁 First month's housing free" },
     errors: {
       model: "Something went wrong. Please try again.",
       rate_limited: "You've reached today's chat limit. Book a free call and we'll continue.",
@@ -415,6 +415,9 @@ export function AdvisorWidget({ lang }: { lang: Lang }) {
                             )}
                             {k === 0 && (
                               <span className="absolute start-3 top-3 rounded-full bg-nino-orange px-2.5 py-1 text-[11px] font-semibold text-white">{t.card.best}</span>
+                            )}
+                            {sc.offer && (
+                              <span className="absolute bottom-2 start-3 rounded-full bg-white px-2.5 py-1 text-[11px] font-semibold text-nino-ink shadow">{t.card.offer}</span>
                             )}
                           </div>
                           <div className="p-3.5">

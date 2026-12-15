@@ -22,7 +22,7 @@ export const fileKindsFor = (p: StudentProfile) => FILE_KINDS.filter((k) => !k.i
 
 export type AfterAcceptance = {
   deposit?: { amountUsd: number; paidOn: string; reportedAt: string };
-  arrival?: { date: string; flight: string | null; pickup: boolean; housing: boolean; reportedAt: string };
+  arrival?: { date: string; flight: string | null; pickup: boolean; housing: boolean; sim?: boolean; reportedAt: string };
 };
 
 /** A school has said yes (or the student is already enrolled). */

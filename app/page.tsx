@@ -33,6 +33,9 @@ import { Reveal } from "@/components/Reveal";
 import { CountUpNumber } from "@/components/CountUpNumber";
 import { JourneyHub } from "@/components/home/JourneyHub";
 import { Ecosystem } from "@/components/home/Ecosystem";
+import { FreeServices } from "@/components/FreeServices";
+import { EgyptOfferBanner } from "@/components/EgyptOfferBanner";
+import { headers } from "next/headers";
 import { CITIES, NATIONALITIES } from "@/lib/landing-data";
 import { AuroraBackdrop } from "@/components/motion/AuroraBackdrop";
 import { PointerGlow } from "@/components/motion/PointerGlow";
@@ -78,6 +81,8 @@ function SectionHeading({
 export default async function Home() {
   const advisorOn = Boolean(process.env.ANTHROPIC_API_KEY);
   const lang = await getLang();
+  // Egyptian visitors see the Egypt offer on the homepage.
+  const fromEgypt = (await headers()).get("x-vercel-ip-country") === "EG";
   const dict = dictionaries[lang];
   const t = dict.hero;
   const h = dict.home;
@@ -340,6 +345,16 @@ export default async function Home() {
           <div className="mx-auto max-w-6xl px-5 sm:px-6">
             <Reveal>
               <Ecosystem lang={lang} schools={schools.length} cities={CITIES.length} countries={NATIONALITIES.length + 1} />
+            </Reveal>
+          </div>
+        </section>
+
+        {/* 2c. Free arrival services (everyone) + Egypt offer (Egyptian visitors) */}
+        <section className="bg-nino-cream pb-24">
+          <div className="mx-auto max-w-6xl space-y-4 px-5 sm:px-6">
+            {fromEgypt && <EgyptOfferBanner lang={lang} />}
+            <Reveal>
+              <FreeServices lang={lang} />
             </Reveal>
           </div>
         </section>

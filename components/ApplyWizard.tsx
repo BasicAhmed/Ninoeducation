@@ -26,6 +26,8 @@ import { PhoneField, validatePhone } from "@/components/PhoneField";
 import { COUNTRIES, PRIORITY_COUNTRY_CODES } from "@/lib/countries";
 import { inputClass } from "@/lib/form-styles";
 import { dictionaries, type Lang } from "@/lib/i18n/dictionaries";
+import { OfferCheckCard } from "@/components/OfferCheckCard";
+import { egyptOfferCheck } from "@/lib/offers";
 
 const EASE = "cubic-bezier(0.65,0,0.35,1)";
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -38,7 +40,7 @@ export function ApplyWizard({
 }: {
   schoolSlug: string;
   schoolName?: string;
-  schools: { slug: string; nameAr: string }[];
+  schools: { slug: string; nameAr: string; nameEn?: string | null; offerEligible?: boolean }[];
   lang: Lang;
 }) {
   const t = dictionaries[lang].apply;
@@ -145,6 +147,15 @@ export function ApplyWizard({
     selectedSchool: "",
     preferredStart: "",
     notes: "",
+  });
+  // Egypt offer: shown live as the student picks a programme and school.
+  const chosenSchool = schoolSlug || (data.schoolChoice === "specific" ? data.selectedSchool : "");
+  const offer = egyptOfferCheck({
+    country: data.nationality,
+    goal: data.desiredLicense,
+    schools: chosenSchool ? schools.filter((s) => s.slug === chosenSchool).map((s) => ({ slug: s.slug, offerEligible: Boolean(s.offerEligible) })) : [],
+    eligibleSchoolNames: schools.filter((s) => s.offerEligible).map((s) => (lang === "ar" ? s.nameAr : s.nameEn || s.nameAr)),
+    stage: "apply",
   });
 
   function set<K extends keyof typeof data>(key: K, value: (typeof data)[K]) {
@@ -618,6 +629,7 @@ export function ApplyWizard({
                           {schools.map((s) => (
                             <option key={s.slug} value={s.slug}>
                               {s.nameAr}
+                              {data.nationality === "EG" && s.offerEligible ? " 🎁" : ""}
                             </option>
                           ))}
                         </select>
@@ -628,6 +640,7 @@ export function ApplyWizard({
                     )}
                   </>
                 )}
+                <OfferCheckCard lang={lang} check={offer} />
                 <TextInput id="preferredStart" label={t.preferredStartLabel} placeholder={t.preferredStartPlaceholder} value={data.preferredStart} onChange={(v) => set("preferredStart", v)} />
               </div>
             </Panel>
@@ -718,6 +731,7 @@ export function ApplyWizard({
                 licenseOptions={LICENSE_OPTIONS}
                 t={t}
               />
+              <OfferCheckCard lang={lang} check={offer} className="mt-5" />
             </Panel>
           </div>
         </div>

@@ -28,8 +28,11 @@ const T = {
     arrivalBody: "أخبرنا بموعد وصولك لنرتب الاستقبال والسكن.",
     date: "تاريخ الوصول",
     flight: "رقم الرحلة (اختياري)",
-    pickup: "أحتاج استقبال من المطار",
-    housing: "أحتاج سكن",
+    pickup: "أحتاج استقبال من المطار (مجاني)",
+    housing: "أحتاج مساعدة في السكن (مجانية)",
+    sim: "أريد شريحة اتصال جنوب أفريقية (مجانية)",
+    offerHousing: "🎁 عرض مصر: الشهر الأول سكن مجاني",
+    free: "مجانًا لكل طلاب نينو: الاستقبال والتوصيل من وإلى المطار، شريحة الاتصال، والمساعدة في السكن.",
     arrivalDone: (d: string) => `وصولك: ${d}. سنتواصل معك للترتيب.`,
     flyrate: "ادفع رسومك الدراسية عبر FlyRate Exchange",
     flyrateBody: "تحويل الرسوم من بلدك إلى جنوب أفريقيا بسعر صرف أفضل، مع متابعة من فريق نينو.",
@@ -56,8 +59,11 @@ const T = {
     arrivalBody: "Tell us when you land so we can arrange pickup and housing.",
     date: "Arrival date",
     flight: "Flight number (optional)",
-    pickup: "I need an airport pickup",
-    housing: "I need housing",
+    pickup: "I need an airport pickup (free)",
+    housing: "I need help with housing (free)",
+    sim: "I want a South African SIM card (free)",
+    offerHousing: "🎁 Egypt offer: first month's housing free",
+    free: "Free for every Nino student: airport pickup and drop-off, a SIM card and accommodation help.",
     arrivalDone: (d: string) => `Arriving ${d}. We'll contact you to arrange things.`,
     flyrate: "Pay your tuition with FlyRate Exchange",
     flyrateBody: "Send your fees from home to South Africa at a better exchange rate, with Nino's team keeping track.",
@@ -131,6 +137,7 @@ export function AfterAcceptance({
   after,
   local,
   flyrateUrl,
+  egyptOffer = false,
 }: {
   planId: string;
   lang: "ar" | "en";
@@ -139,6 +146,7 @@ export function AfterAcceptance({
   after: After | null;
   local: boolean;
   flyrateUrl: string | null;
+  egyptOffer?: boolean;
 }) {
   const t = T[lang];
   const latest = new Map<string, FileRow>();
@@ -210,11 +218,21 @@ export function AfterAcceptance({
                 </label>
               </div>
               <label className="mt-2 flex items-center gap-2 text-sm">
-                <input type="checkbox" name="pickup" className="accent-nino-orange" /> {t.pickup}
+                <input type="checkbox" name="pickup" defaultChecked className="accent-nino-orange" /> {t.pickup}
               </label>
               <label className="mt-1 flex items-center gap-2 text-sm">
-                <input type="checkbox" name="housing" className="accent-nino-orange" /> {t.housing}
+                <input type="checkbox" name="housing" defaultChecked={egyptOffer} className="accent-nino-orange" /> {t.housing}
               </label>
+              <label className="mt-1 flex items-center gap-2 text-sm">
+                <input type="checkbox" name="sim" defaultChecked className="accent-nino-orange" /> {t.sim}
+              </label>
+              {egyptOffer && (
+                <>
+                  <input type="hidden" name="egyptOffer" value="1" />
+                  <p className="mt-2 rounded-lg bg-nino-orange/10 px-3 py-2 text-sm font-medium text-nino-orange">{t.offerHousing}</p>
+                </>
+              )}
+              <p className="mt-2 text-xs text-nino-ink/55">{t.free}</p>
               <button disabled={arrPending} className="mt-2 rounded-full bg-nino-ink px-5 py-2 text-sm text-white disabled:opacity-50">
                 {t.save}
               </button>

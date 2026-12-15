@@ -37,6 +37,8 @@ export const flightSchools = pgTable("flight_schools", {
   // School self-service link (/s/[token]) for reports and updating their info.
   portalToken: text("portal_token"),
   emailOptOut: boolean("email_opt_out").notNull().default(false),
+  // Part of the Egypt offer (first month's accommodation free).
+  offerEligible: boolean("offer_eligible").notNull().default(false),
   createdAt: text("created_at").notNull(),
   updatedAt: text("updated_at").notNull(),
 });

@@ -4,6 +4,7 @@ import { GuideArticle } from "@/components/GuideArticle";
 import { getLang } from "@/lib/i18n/get-lang";
 import { buildMetadata } from "@/lib/seo";
 import { CITIES, COST_USD, NATIONALITIES, getNationality, type Nationality } from "@/lib/landing-data";
+import { EgyptOfferBanner } from "@/components/EgyptOfferBanner";
 
 export const dynamic = "force-dynamic";
 
@@ -80,6 +81,7 @@ export default async function NationalityPage({ params }: Props) {
         { title: ar ? "كم راتب الطيار؟" : "Pilot salary 2026", href: "/guides/pilot-salary-and-jobs" },
       ]}
     >
+      {n.slug === "egypt" && <EgyptOfferBanner lang={lang} />}
       <section id="why">
         <h2 className="font-display text-2xl text-nino-ink">
           {ar ? `لماذا يختار طلاب ${n.country.ar} جنوب أفريقيا؟` : `Why students from ${n.country.en} choose South Africa`}

@@ -1,0 +1,1 @@
+ALTER TABLE "flight_schools" ADD COLUMN "offer_eligible" boolean DEFAULT false NOT NULL;

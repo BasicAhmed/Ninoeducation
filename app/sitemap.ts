@@ -23,6 +23,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     "/become-a-pilot",
     "/for-parents",
     "/for-schools",
+    "/offers/egypt",
     "/guides",
     "/guides/study-aviation-in-south-africa",
     "/guides/south-africa-study-visa",

@@ -80,3 +80,14 @@ export async function sendTeamMessageAction(sessionId: string, subject: string, 
   const { sendTeamMessage } = await import("@/lib/advisor/assist");
   return sendTeamMessage(sessionId, subject.slice(0, 150), body.slice(0, 3000));
 }
+
+export async function setOfferEligibleAction(slug: string, on: boolean) {
+  await guard();
+  const { db } = await import("@/db/client");
+  const { flightSchools } = await import("@/db/schema");
+  const { eq } = await import("drizzle-orm");
+  await db.update(flightSchools).set({ offerEligible: on, updatedAt: new Date().toISOString() }).where(eq(flightSchools.slug, slug));
+  revalidatePath("/admin/school-ops");
+  revalidatePath("/offers/egypt");
+  revalidatePath("/en/offers/egypt");
+}
