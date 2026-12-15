@@ -3,11 +3,13 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { track } from "@vercel/analytics";
-import { ArrowUp, FileText, Sparkles, X } from "lucide-react";
+import { ArrowUp, BedDouble, CalendarDays, Clock, FileText, MapPin, Sparkles, X } from "lucide-react";
 import type { Lang } from "@/lib/i18n/dictionaries";
 import { localHref } from "@/lib/i18n/href";
 
-type Msg = { role: "user" | "assistant"; text: string; plan?: { url: string; id: string }; ref?: string | null };
+import type { SchoolCard } from "@/lib/advisor/tools";
+
+type Msg = { role: "user" | "assistant"; text: string; plan?: { url: string; id: string }; ref?: string | null; schools?: SchoolCard[] };
 
 const COPY = {
   ar: {
@@ -22,6 +24,7 @@ const COPY = {
     openPlan: "افتح الخطة",
     pdf: "PDF",
     registered: "تم تسجيلك! رقم رحلتك",
+    card: { tuition: "رسوم التدريب", total: "الميزانية الكاملة", months: "شهر", housing: "سكن متوفر", intake: "الدفعة القادمة", fits: "ضمن ميزانيتك", above: "أعلى من ميزانيتك", view: "تفاصيل", apply: "قدّم", ask: "لماذا هذه؟", why: (n: string) => `لماذا تناسبني ${n}؟`, best: "الأنسب لك" },
     errors: {
       model: "حصل خطأ مؤقت. جرّب مرة ثانية.",
       rate_limited: "وصلت للحد اليومي للمحادثات. احجز مكالمة مجانية ونكمل معك.",
@@ -43,6 +46,7 @@ const COPY = {
     openPlan: "Open plan",
     pdf: "PDF",
     registered: "You're registered! Flight number",
+    card: { tuition: "Training fees", total: "Full budget", months: "months", housing: "Housing available", intake: "Next intake", fits: "Within your budget", above: "Above your budget", view: "Details", apply: "Apply", ask: "Why this one?", why: (n: string) => `Why does ${n} fit me?`, best: "Best match" },
     errors: {
       model: "Something went wrong. Please try again.",
       rate_limited: "You've reached today's chat limit. Book a free call and we'll continue.",
@@ -253,6 +257,9 @@ export function AdvisorWidget({ lang }: { lang: Lang }) {
             else if (ev.t === "plan") {
               patchLast((m) => ({ ...m, plan: { url: ev.url, id: ev.id } }));
               track("advisor_plan_created");
+            } else if (ev.t === "schools") {
+              patchLast((m) => ({ ...m, schools: ev.schools }));
+              track("advisor_school_cards", { count: ev.schools?.length ?? 0 });
             } else if (ev.t === "registered") {
               patchLast((m) => ({ ...m, ref: ev.ref }));
               track("advisor_registered");
@@ -395,6 +402,83 @@ export function AdvisorWidget({ lang }: { lang: Lang }) {
                           ))}
                         </span>
                       )}
+                    </div>
+                  )}
+                  {m.schools && m.schools.length > 0 && (
+                    <div className="-mx-1 flex snap-x snap-mandatory gap-3 overflow-x-auto px-1 pb-2 [scrollbar-width:none]">
+                      {m.schools.map((sc, k) => (
+                        <div key={sc.slug} className="w-[78vw] max-w-[270px] shrink-0 snap-start overflow-hidden rounded-2xl border border-nino-line bg-white shadow-sm">
+                          <div className="relative h-24 bg-gradient-to-br from-nino-ink to-[#3a2416]">
+                            {sc.image && (
+                              // eslint-disable-next-line @next/next/no-img-element
+                              <img src={sc.image} alt="" className="h-full w-full object-cover opacity-80" loading="lazy" />
+                            )}
+                            {k === 0 && (
+                              <span className="absolute start-3 top-3 rounded-full bg-nino-orange px-2.5 py-1 text-[11px] font-semibold text-white">{t.card.best}</span>
+                            )}
+                          </div>
+                          <div className="p-3.5">
+                            <p className="font-display text-[15px] leading-snug">{sc.name}</p>
+                            <p className="mt-0.5 flex items-center gap-1 text-xs text-nino-ink/55">
+                              <MapPin size={12} /> {sc.city}
+                            </p>
+                            <dl className="mt-3 grid grid-cols-2 gap-2 text-xs">
+                              <div className="rounded-lg bg-nino-cream px-2.5 py-2">
+                                <dt className="text-nino-ink/50">{t.card.tuition}</dt>
+                                <dd dir="ltr" className="mt-0.5 text-start font-semibold">{sc.tuition}</dd>
+                              </div>
+                              <div className="rounded-lg bg-nino-cream px-2.5 py-2">
+                                <dt className="text-nino-ink/50">{t.card.total}</dt>
+                                <dd dir="ltr" className="mt-0.5 text-start font-semibold">{sc.total}</dd>
+                              </div>
+                            </dl>
+                            <div className="mt-2.5 flex flex-wrap gap-1.5 text-[11px]">
+                              <span className="inline-flex items-center gap-1 rounded-full bg-nino-ink/5 px-2 py-1">
+                                <Clock size={11} /> {sc.duration} {t.card.months}
+                              </span>
+                              {sc.accommodation && (
+                                <span className="inline-flex items-center gap-1 rounded-full bg-nino-ink/5 px-2 py-1">
+                                  <BedDouble size={11} /> {t.card.housing}
+                                </span>
+                              )}
+                              {sc.nextIntake && (
+                                <span className="inline-flex items-center gap-1 rounded-full bg-nino-ink/5 px-2 py-1">
+                                  <CalendarDays size={11} /> {t.card.intake}: <span dir="ltr">{sc.nextIntake}</span>
+                                </span>
+                              )}
+                              {sc.withinBudget !== null && (
+                                <span className={`rounded-full px-2 py-1 ${sc.withinBudget ? "bg-green-50 text-green-700" : "bg-amber-50 text-amber-700"}`}>
+                                  {sc.withinBudget ? t.card.fits : t.card.above}
+                                </span>
+                              )}
+                            </div>
+                            <div className="mt-3 flex gap-1.5">
+                              <a
+                                href={sc.applyHref}
+                                onClick={() => track("advisor_card_apply", { school: sc.slug })}
+                                className="flex-1 rounded-full bg-nino-orange py-2 text-center text-xs font-semibold text-white"
+                              >
+                                {t.card.apply}
+                              </a>
+                              <a
+                                href={sc.href}
+                                onClick={() => track("advisor_card_view", { school: sc.slug })}
+                                className="rounded-full border border-nino-ink/15 px-3 py-2 text-xs font-medium"
+                              >
+                                {t.card.view}
+                              </a>
+                              <button
+                                type="button"
+                                disabled={busy}
+                                onClick={() => sendRef.current(t.card.why(sc.name))}
+                                className="rounded-full border border-nino-ink/15 px-3 py-2 text-xs font-medium disabled:opacity-40"
+                              >
+                                {t.card.ask}
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                      ))}
                     </div>
                   )}
                   {m.plan && (

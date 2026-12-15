@@ -41,7 +41,7 @@ const PROVINCE_EN: Record<string, string> = {
   "الكيب الشمالية": "Northern Cape",
 };
 
-const CITY_EN: Record<string, string> = {
+export const CITY_EN: Record<string, string> = {
   "جوهانسبرغ": "Johannesburg",
   "جوهانسبورغ": "Johannesburg",
   "بريتوريا": "Pretoria",

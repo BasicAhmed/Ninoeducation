@@ -20,6 +20,7 @@ export type SchoolMatch = {
   nextIntake: string | null;
   fit: number;
   facts: string[];
+  image: string | null;
 };
 
 // Living-cost assumptions shared with the cost calculator.
@@ -91,6 +92,7 @@ export async function matchSchools(p: StudentProfile, limit = 5): Promise<School
         nextIntake: s.nextIntakeDate,
         fit,
         facts,
+        image: s.heroImageUrl ?? null,
       };
     })
     .sort((a, b) => b.fit - a.fit);

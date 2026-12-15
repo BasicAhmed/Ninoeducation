@@ -9,6 +9,7 @@ import { savePlan, syncPlanProfile } from "./plans";
 import { sendPlanWelcome, syncApplication } from "./leads";
 import { recordSignals } from "@/lib/school-ops/signals";
 import { zar } from "@/lib/currency";
+import { CITY_EN } from "@/lib/school-text";
 
 // The advisor's tools. The model decides when to call them; the code
 // here does all the real work (database, scoring, emails), so the model
@@ -92,7 +93,25 @@ export type SessionState = {
   defer?: (fn: () => Promise<unknown>) => void;
 };
 
-export type ToolEffect = { type: "plan"; planId: string; url: string } | { type: "registered"; referenceCode: string | null };
+export type SchoolCard = {
+  slug: string;
+  name: string;
+  city: string;
+  image: string | null;
+  tuition: string;
+  total: string;
+  duration: string;
+  accommodation: boolean;
+  nextIntake: string | null;
+  withinBudget: boolean | null;
+  href: string;
+  applyHref: string;
+};
+
+export type ToolEffect =
+  | { type: "plan"; planId: string; url: string }
+  | { type: "registered"; referenceCode: string | null }
+  | { type: "schools"; schools: SchoolCard[] };
 
 export async function runTool(
   name: string,
@@ -113,7 +132,29 @@ export async function runTool(
       const matches = await matchSchools(state.profile, 5);
       if (!matches.length) return { result: { schools: [], note: "No matching schools in the database right now. Offer a free call with the team instead." } };
       await recordSignals(matches.map((m) => m.slug), "matched", { planId: state.id, verified: state.profile.passportVerified, country: state.profile.country });
+      // The chat shows the top matches as cards; the model only comments.
+      const local = state.profile.country === "ZA";
+      const en = state.lang === "en";
+      const money = (lo: number, hi: number) => (local ? `${zar(lo)}–${zar(hi)}` : `$${lo.toLocaleString("en-US")}–$${hi.toLocaleString("en-US")}`);
+      const cards: SchoolCard[] = matches.slice(0, 3).map((m) => {
+        const b = budgetFor(m, local ? state.profile.accommodationNeeded === true : state.profile.accommodationNeeded !== false, local);
+        return {
+          slug: m.slug,
+          name: en ? m.name : m.nameAr || m.name,
+          city: en ? (CITY_EN[m.city.trim()] ?? m.city) : m.city,
+          image: m.image ?? null,
+          tuition: money(m.priceMinUsd, m.priceMaxUsd),
+          total: money(b.totalMin, b.totalMax),
+          duration: m.durationMonths,
+          accommodation: m.hasAccommodation,
+          nextIntake: m.nextIntake ?? null,
+          withinBudget: state.profile.budgetUsd ? state.profile.budgetUsd >= m.priceMinUsd : null,
+          href: `${en ? "/en" : ""}/schools/${m.slug}`,
+          applyHref: `${en ? "/en" : ""}/apply?school=${m.slug}`,
+        };
+      });
       return {
+        effect: { type: "schools", schools: cards },
         result: {
           schools: matches.map((m) => ({
             slug: m.slug,

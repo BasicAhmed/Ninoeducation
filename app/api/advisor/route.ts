@@ -179,6 +179,7 @@ export async function POST(req: Request) {
               const { result, effect } = await runTool(block.name, (block.input ?? {}) as Record<string, unknown>, state);
               if (effect?.type === "plan") send({ t: "plan", url: effect.url, id: effect.planId });
               if (effect?.type === "registered") send({ t: "registered", ref: effect.referenceCode });
+              if (effect?.type === "schools") send({ t: "schools", schools: effect.schools });
               results.push({ type: "tool_result", tool_use_id: block.id, content: JSON.stringify(result) });
             } catch (err) {
               console.error(`[advisor] tool ${block.name} failed:`, err);
