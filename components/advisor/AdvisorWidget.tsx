@@ -126,6 +126,7 @@ export function AdvisorWidget({ lang }: { lang: Lang }) {
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [errDetail, setErrDetail] = useState<string | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
 
   // The panel grows out of whatever was tapped (the launcher by default)
@@ -186,6 +187,7 @@ export function AdvisorWidget({ lang }: { lang: Lang }) {
       const msg = text.trim();
       if (!msg || busy) return;
       setError(null);
+      setErrDetail(null);
       setInput("");
       setBusy(true);
       setMessages((m) => [...m, { role: "user", text: msg }, { role: "assistant", text: "" }]);
@@ -229,7 +231,10 @@ export function AdvisorWidget({ lang }: { lang: Lang }) {
             } else if (ev.t === "registered") {
               patchLast((m) => ({ ...m, ref: ev.ref }));
               track("advisor_registered");
-            } else if (ev.t === "error") setError(ev.status ? `${ev.code}:${ev.status}` : ev.code);
+            } else if (ev.t === "error") {
+              setError(ev.status ? `${ev.code}:${ev.status}` : ev.code);
+              setErrDetail(ev.detail || null);
+            }
           }
         }
       } catch (e) {
@@ -368,6 +373,7 @@ export function AdvisorWidget({ lang }: { lang: Lang }) {
             {errText && (
               <div className="rounded-2xl bg-red-50 px-4 py-3 text-sm text-red-700">
                 {errText}{" "}
+                {errDetail && <span dir="ltr" className="mt-1 block text-[11px] text-red-700/60">{errDetail}</span>}
                 <a href={localHref(lang, "/consultation")} className="font-medium underline">
                   {t.wa}
                 </a>

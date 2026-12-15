@@ -168,7 +168,11 @@ export async function POST(req: Request) {
       } catch (err) {
         const status = (err as { status?: number }).status;
         console.error(`[advisor] model call failed (session ${state.id}, status ${status ?? "?"}):`, err);
-        send({ t: "error", code: "model", status: status ?? 0 });
+        // The API's own one-line reason (e.g. "credit balance is too low"),
+        // shown small under the error so problems can be diagnosed from a
+        // phone screenshot. It never contains keys or other users' data.
+        const apiMsg = (err as { error?: { error?: { message?: string } } }).error?.error?.message ?? (err as Error).message ?? "";
+        send({ t: "error", code: "model", status: status ?? 0, detail: String(apiMsg).slice(0, 160) });
       }
 
       // Final score with real school prices, then persist.
