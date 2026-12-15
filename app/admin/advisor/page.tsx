@@ -1,13 +1,14 @@
 import Link from "next/link";
 import { desc, inArray } from "drizzle-orm";
 import { db } from "@/db/client";
-import { advisorSessions, studentDocuments } from "@/db/schema";
+import { advisorSessions, pilotPlans, studentDocuments } from "@/db/schema";
 import type Anthropic from "@anthropic-ai/sdk";
 import type { StudentProfile } from "@/lib/advisor/profile";
 import type { PassportChecks } from "@/lib/advisor/passport";
 import { COUNTRIES } from "@/lib/countries";
 import { PassportAdminButtons } from "@/components/advisor/PassportAdminButtons";
 import { LeadAssist } from "@/components/admin/LeadAssist";
+import { SupportToggle } from "@/components/admin/SupportToggle";
 import { leadFacts, leadStage } from "@/lib/advisor/assist";
 
 export const dynamic = "force-dynamic";
@@ -60,6 +61,12 @@ export default async function AdminAdvisorPage({ searchParams }: { searchParams:
         }),
       ] as const;
     }),
+  );
+  const plansById = new Map(
+    (planIds.length
+      ? await db.select({ id: pilotPlans.id, supportStatus: pilotPlans.supportStatus, commitment: pilotPlans.sendCommitment }).from(pilotPlans).where(inArray(pilotPlans.id, planIds))
+      : []
+    ).map((p) => [p.id, { supportStatus: p.supportStatus, commitmentAt: (p.commitment as { at?: string } | null)?.at ?? null }]),
   );
   const urgentCount = active.filter((s) => stageOf.get(s.id)?.urgent).length;
   const shown = active
@@ -136,6 +143,14 @@ export default async function AdminAdvisorPage({ searchParams }: { searchParams:
                 return st ? (
                   <>
                     <p className={`mt-3 inline-block rounded-full px-3 py-1 text-xs font-medium ${st.urgent ? "bg-nino-orange/15 text-nino-orange" : "bg-nino-cream text-nino-ink/70"}`}>{st.label}</p>
+                    {s.planId && plansById.get(s.planId) && (
+                      <span className="ms-2 inline-flex flex-wrap items-center gap-2 align-middle">
+                        <SupportToggle planId={s.planId} status={plansById.get(s.planId)!.supportStatus} />
+                        {plansById.get(s.planId)!.commitmentAt && (
+                          <span className="text-xs text-nino-ink/55">إقرار الجدية: {plansById.get(s.planId)!.commitmentAt!.slice(0, 10)}</span>
+                        )}
+                      </span>
+                    )}
                     {st.key !== "browsing" && <LeadAssist sessionId={s.id} stage={st.label} whatsapp={p.whatsapp} hasEmail={Boolean(p.email)} />}
                   </>
                 ) : null;

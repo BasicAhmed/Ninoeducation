@@ -13,6 +13,7 @@ import { AdvisorAdminAlertEmail } from "@/emails/AdvisorAdminAlert";
 import { notifyStudent } from "./notify";
 import { sendReferrals } from "./referrals";
 import { markPassportVerified } from "./plans";
+import { DECLARATIONS, validCommitment, type Commitment } from "./serious";
 import { agreementHash, recordFromReferral, studentRecord, validSignature } from "./agreement";
 import { renderAgreementPdf, renderStudentAgreementPdf } from "@/lib/pdf/AgreementPdf";
 import { storageAdmin, PASSPORT_BUCKET } from "./passport";
@@ -21,7 +22,16 @@ import { deliverPendingReferrals } from "./referrals";
 
 // ---------------- Student: send profile to schools ----------------
 
-export async function sendToSchoolsAction(planId: string, slugs: string[]) {
+export async function sendToSchoolsAction(planId: string, slugs: string[], commitment: { ticked: boolean[]; phrase: string }) {
+  const [plan] = await db.select().from(pilotPlans).where(eq(pilotPlans.id, planId)).limit(1);
+  if (!plan) return { ok: false, error: "not_found", results: [] };
+  if (plan.supportStatus === "suspended") return { ok: false, error: "suspended", results: [] };
+  const lang = plan.lang === "en" ? "en" : "ar";
+  if (!validCommitment(lang, commitment?.ticked ?? [], commitment?.phrase ?? "")) return { ok: false, error: "commitment", results: [] };
+  // Record the declaration (time, IP, exact wording) before anything is sent.
+  const ip = (await headers()).get("x-forwarded-for")?.split(",")[0]?.trim() ?? null;
+  const record: Commitment = { at: new Date().toISOString(), ip, lang, phrase: commitment.phrase.trim().slice(0, 80), declarations: [...DECLARATIONS[lang]] };
+  await db.update(pilotPlans).set({ sendCommitment: record, updatedAt: record.at }).where(eq(pilotPlans.id, planId));
   const res = await sendReferrals(planId, slugs.slice(0, 3));
   revalidatePath(`/plan/${planId}`);
   return res;
@@ -260,4 +270,16 @@ export async function saveSchoolContactEmail(formData: FormData) {
     .where(eq(flightSchools.id, id));
   if (email) await deliverPendingReferrals(id).catch((e) => console.error("[referrals] deliver:", e));
   revalidatePath("/admin/referrals");
+}
+
+// ---------------- Admin: suspend / restore support ----------------
+
+export async function setSupportStatusAction(planId: string, status: "active" | "suspended", note?: string) {
+  await requireAdmin();
+  await db
+    .update(pilotPlans)
+    .set({ supportStatus: status, supportNote: status === "suspended" ? (note ?? "").slice(0, 300) || null : null, updatedAt: new Date().toISOString() })
+    .where(eq(pilotPlans.id, planId));
+  revalidatePath(`/plan/${planId}`);
+  revalidatePath("/admin/advisor");
 }

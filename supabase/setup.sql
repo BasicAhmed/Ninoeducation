@@ -391,3 +391,7 @@ CREATE TABLE IF NOT EXISTS partner_requests (
   id text PRIMARY KEY, school_name text NOT NULL, contact_name text NOT NULL, role text, email text NOT NULL,
   phone text, city text, website text, message text, status text NOT NULL DEFAULT 'new', created_at text NOT NULL
 );
+
+ALTER TABLE pilot_plans ADD COLUMN IF NOT EXISTS send_commitment jsonb;
+ALTER TABLE pilot_plans ADD COLUMN IF NOT EXISTS support_status text NOT NULL DEFAULT 'active';
+ALTER TABLE pilot_plans ADD COLUMN IF NOT EXISTS support_note text;

@@ -39,6 +39,7 @@ export default async function ReferralPage({ params }: { params: Promise<{ token
   if (!ref.viewedAt) await notifyStudent(ref.planId, "school_viewed", { school: plan.lang === "ar" ? school.nameAr : school.nameEn || school.nameAr });
   const [doc] = await db.select().from(studentDocuments).where(eq(studentDocuments.planId, ref.planId)).limit(1);
   const facts = referralFacts(plan.profile, ref.referenceCode ?? "", readiness(plan.profile, await cheapestFit(plan.profile)).score, (doc?.checks as PassportChecks) ?? null, plan.studentSignedAt);
+  const commitmentAt = (plan.sendCommitment as { at?: string } | null)?.at ?? null;
 
   const accepted = Boolean(ref.termsAcceptedAt);
   const [app] = accepted && ref.applicationId ? await db.select().from(applications).where(eq(applications.id, ref.applicationId)) : [];
@@ -58,6 +59,7 @@ export default async function ReferralPage({ params }: { params: Promise<{ token
     ["Needs accommodation", facts.accommodation],
     ["Passport", facts.passportVerified ? `Verified by Nino ✓${facts.passportValidUntil ? ` · valid until ${facts.passportValidUntil}` : ""}` : "Not verified"],
     ["Student agreement", facts.studentSignedAt ? `Signed with Nino ✓ (${facts.studentSignedAt.slice(0, 10)})` : "—"],
+    ["Seriousness declaration", commitmentAt ? `Funds ready, will enrol on time, replies within 48 h ✓ (${commitmentAt.slice(0, 10)})` : "—"],
     ["Nino readiness score", `${facts.readiness}/100`],
   ];
 

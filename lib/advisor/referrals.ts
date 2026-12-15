@@ -11,6 +11,7 @@ import { computeCommission } from "./commission";
 import { notifyStudent } from "./notify";
 import { cheapestFit } from "./matching";
 import { getPlan, newToken } from "./plans";
+import { sendBlocks, schoolAffordable, type Commitment } from "./serious";
 import { readiness, referralReady, type StudentProfile } from "./profile";
 import type { PassportChecks } from "./passport";
 import { recordSignals } from "@/lib/school-ops/signals";
@@ -76,10 +77,16 @@ export async function sendReferrals(planId: string, slugs: string[]): Promise<{ 
     .limit(1);
   const passport = (doc?.checks as PassportChecks) ?? null;
 
+  if (plan.supportStatus === "suspended") return { ok: false, error: "suspended", results: [] };
+  if (!plan.sendCommitment) return { ok: false, error: "no_commitment", results: [] };
+
   const { score } = readiness(plan.profile, await cheapestFit(plan.profile));
-  const chosen = plan.schools.filter((s) => slugs.includes(s.slug)).slice(0, 3);
+  // Strict gate: no file reaches a school unless the student is real.
+  if (sendBlocks(plan.profile, score).length) return { ok: false, error: "blocked", results: [] };
+  const chosen = plan.schools.filter((s) => slugs.includes(s.slug) && schoolAffordable(plan.profile, s)).slice(0, 3);
+  if (!chosen.length) return { ok: false, error: "budget", results: [] };
   const schools = chosen.length ? await db.select().from(flightSchools).where(inArray(flightSchools.slug, chosen.map((c) => c.slug))) : [];
-  const facts = referralFacts(plan.profile, app.referenceCode, score, passport, plan.studentSignedAt);
+  const facts = { ...referralFacts(plan.profile, app.referenceCode, score, passport, plan.studentSignedAt), commitmentAt: (plan.sendCommitment as Commitment).at };
   const results: SendResult[] = [];
   const now = new Date().toISOString();
 
@@ -186,7 +193,10 @@ export async function deliverPendingReferrals(schoolId: string) {
       .from(studentDocuments)
       .where(and(eq(studentDocuments.planId, ref.planId), eq(studentDocuments.status, "verified")))
       .limit(1);
-    const facts = referralFacts(plan.profile, ref.referenceCode ?? "", readiness(plan.profile, await cheapestFit(plan.profile)).score, (doc?.checks as PassportChecks) ?? null, plan.studentSignedAt);
+    const facts = {
+      ...referralFacts(plan.profile, ref.referenceCode ?? "", readiness(plan.profile, await cheapestFit(plan.profile)).score, (doc?.checks as PassportChecks) ?? null, plan.studentSignedAt),
+      commitmentAt: (plan.sendCommitment as Commitment | null)?.at ?? null,
+    };
     const r = await sendEmail({
       to: school.contactEmail,
       cc: ADMIN_NOTIFICATION_EMAIL,

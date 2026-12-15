@@ -3,6 +3,7 @@ import { db } from "@/db/client";
 import { flightSchools, pilotPlans, referrals, studentDocuments } from "@/db/schema";
 import { sendEmail } from "@/lib/email";
 import { ADMIN_NOTIFICATION_EMAIL } from "@/lib/constants";
+import { sendBlocks } from "@/lib/advisor/serious";
 import { notifyStudent } from "@/lib/advisor/notify";
 import { SchoolReferralEmail, schoolReferralSubject } from "@/emails/SchoolReferral";
 import { getPlan } from "@/lib/advisor/plans";
@@ -52,11 +53,13 @@ export async function GET(req: Request) {
 
   for (const plan of plans) {
     const profile = plan.profile as StudentProfile;
-    if (!profile.email || !plan.applicationId || sentPlanIds.has(plan.id)) continue;
+    if (!profile.email || !plan.applicationId || sentPlanIds.has(plan.id) || plan.supportStatus === "suspended") continue;
     const dueAt = new Date(plan.createdAt).getTime() + [1, 3, 6][plan.remindersSent] * DAY;
     if (now < dueAt) continue;
     const verified = profile.passportVerified || verifiedPlanIds.has(plan.id);
     const step = !verified ? "reminder_passport" : !plan.studentSignedAt ? "reminder_sign" : "reminder_send";
+    // Never push a student who isn't ready to send towards the schools.
+    if (step === "reminder_send" && sendBlocks(profile, readiness(profile, await cheapestFit(profile)).score).length) continue;
     await notifyStudent(plan.id, step);
     await db.update(pilotPlans).set({ remindersSent: plan.remindersSent + 1 }).where(eq(pilotPlans.id, plan.id));
     students++;

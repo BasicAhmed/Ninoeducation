@@ -302,6 +302,11 @@ export const pilotPlans = pgTable("pilot_plans", {
   studentAgreementHash: text("student_agreement_hash"),
   welcomeSentAt: text("welcome_sent_at"),
   remindersSent: integer("reminders_sent").notNull().default(0),
+  // Seriousness declaration made when sending to schools (see lib/advisor/serious.ts).
+  sendCommitment: jsonb("send_commitment"),
+  // active | suspended: the team can stop supporting a student who wastes schools' time.
+  supportStatus: text("support_status").notNull().default("active"),
+  supportNote: text("support_note"),
   createdAt: text("created_at").notNull(),
   updatedAt: text("updated_at").notNull(),
 });

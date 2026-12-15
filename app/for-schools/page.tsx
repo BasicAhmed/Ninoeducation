@@ -106,12 +106,12 @@ export default async function ForSchools() {
       faq={
         ar
           ? [
-              { q: "كم العمولة؟", a: "بين 5% و15% من أول قسط دراسي فقط، حسب جاهزية الطالب، ولا تُحسب على رسوم التسجيل. النسبة مكتوبة في كل إحالة قبل قبولها." },
+              { q: "كم العمولة؟", a: "بين 5% و10% من أول قسط دراسي فقط، حسب جاهزية الطالب، ولا تُحسب على رسوم التسجيل. النسبة مكتوبة في كل إحالة قبل قبولها." },
               { q: "هل نلتزم بقبول كل الطلاب؟", a: "لا. أنت تقرر في كل إحالة: قبول، طلب معلومات، أو اعتذار." },
               { q: "من أين يأتي الطلاب؟", a: "الخليج وشمال أفريقيا والسودان والهند، وجنوب أفريقيين يتدربون في بلدهم." },
             ]
           : [
-              { q: "What is the commission?", a: "Between 5% and 15% of the student's first tuition payment only, depending on how ready the student is. Never on the registration deposit. The exact rate is on every referral before you accept it." },
+              { q: "What is the commission?", a: "Between 5% and 10% of the student's first tuition payment only, depending on how ready the student is. Never on the registration deposit. The exact rate is on every referral before you accept it." },
               { q: "Do we have to accept every student?", a: "No. For each referral you choose: accept, ask for more information, or decline." },
               { q: "Where do the students come from?", a: "The Gulf, North Africa, Sudan and India, plus South Africans training at home." },
               { q: "What if a student contacts us directly?", a: "Every referral is time-stamped and signed, so a student introduced by Nino stays a Nino referral even if they later contact you directly." },

@@ -24,6 +24,7 @@ export type ReferralFacts = {
   passportVerified: boolean;
   passportValidUntil: string | null;
   studentSignedAt?: string | null;
+  commitmentAt?: string | null;
 };
 
 export function schoolReferralSubject(f: ReferralFacts, schoolName: string) {
@@ -64,6 +65,9 @@ export function SchoolReferralEmail({
         : "Not yet verified",
     ],
     ["Student agreement", facts.studentSignedAt ? `Signed with Nino ✓ (${facts.studentSignedAt.slice(0, 10)})` : "—"],
+    ...(facts.commitmentAt
+      ? ([["Seriousness declaration", `Funds for deposit + first tuition available now; ready to enrol on the stated date; replies within 48 h ✓ (${facts.commitmentAt.slice(0, 10)})`]] as [string, string][])
+      : []),
     ["Nino readiness score", `${facts.readiness}/100`],
   ];
 

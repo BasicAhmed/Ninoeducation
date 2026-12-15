@@ -36,6 +36,9 @@ export type PlanView = {
   welcomeSentAt: string | null;
   studentSignedAt: string | null;
   studentSignedName: string | null;
+  sendCommitment: unknown;
+  supportStatus: string;
+  supportNote: string | null;
   createdAt: string;
 };
 
@@ -130,6 +133,9 @@ export async function getPlan(id: string): Promise<PlanView | null> {
     welcomeSentAt: row.welcomeSentAt,
     studentSignedAt: row.studentSignedAt,
     studentSignedName: row.studentSignedName,
+    sendCommitment: row.sendCommitment,
+    supportStatus: row.supportStatus,
+    supportNote: row.supportNote,
     createdAt: row.createdAt,
   };
 }

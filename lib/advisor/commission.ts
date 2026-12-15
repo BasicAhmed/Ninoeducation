@@ -1,7 +1,7 @@
 import type { StudentProfile } from "./profile";
 
 // Smart commission: a percentage of the student's FIRST TUITION PAYMENT
-// (never the registration deposit), between 5% and 15%.
+// (never the registration deposit), between 5% and 10%.
 //
 // The rate reflects how much work and risk Nino has taken off the
 // school for this particular student. A verified, funded student who
@@ -10,7 +10,7 @@ import type { StudentProfile } from "./profile";
 // stay neutral: no school can buy a better ranking.
 
 export const COMMISSION_MIN = 5;
-export const COMMISSION_MAX = 15;
+export const COMMISSION_MAX = 10;
 
 export type CommissionLine = { label: string; labelAr: string; pct: number };
 
@@ -19,12 +19,12 @@ export function computeCommission(
   score: number,
   school: { priceMinUsd: number },
 ): { pct: number; lines: CommissionLine[] } {
-  const lines: CommissionLine[] = [{ label: "Base rate", labelAr: "النسبة الأساسية", pct: 6 }];
+  const lines: CommissionLine[] = [{ label: "Base rate", labelAr: "النسبة الأساسية", pct: 5 }];
   const add = (label: string, labelAr: string, pct: number) => pct && lines.push({ label, labelAr, pct });
 
-  // Readiness 0–100 → up to +4.
-  add(`Readiness score ${score}/100`, `جاهزية الطالب ${score}/100`, Math.round((score / 100) * 4 * 2) / 2);
-  add("Passport verified by Nino", "جواز السفر موثّق من نينو", p.passportVerified ? 1.5 : 0);
+  // Readiness 0–100 → up to +2.
+  add(`Readiness score ${score}/100`, `جاهزية الطالب ${score}/100`, Math.round((score / 100) * 2 * 2) / 2);
+  add("Passport verified by Nino", "جواز السفر موثّق من نينو", p.passportVerified ? 0.5 : 0);
   add(
     "Funding confirmed",
     "مصدر التمويل مؤكد",
@@ -37,7 +37,7 @@ export function computeCommission(
   );
   add("Starts within 3 months", "يبدأ خلال 3 أشهر", p.startMonths !== undefined && p.startMonths <= 3 ? 1 : 0);
   if (p.budgetUsd && p.budgetUsd >= school.priceMinUsd) add("Budget covers this school", "الميزانية تغطي رسوم المدرسة", 0.5);
-  if (p.budgetUsd && p.budgetUsd < school.priceMinUsd) add("Budget below school minimum", "الميزانية أقل من الحد الأدنى للمدرسة", -1.5);
+  if (p.budgetUsd && p.budgetUsd < school.priceMinUsd) add("Budget below school minimum", "الميزانية أقل من الحد الأدنى للمدرسة", -1);
 
   const raw = lines.reduce((s, l) => s + l.pct, 0);
   const pct = Math.min(COMMISSION_MAX, Math.max(COMMISSION_MIN, Math.round(raw * 2) / 2));

@@ -9,10 +9,12 @@ import { planUpdates } from "@/lib/advisor/notify";
 import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
 import { getPlan } from "@/lib/advisor/plans";
-import { referralReady } from "@/lib/advisor/profile";
+import { readiness, referralReady } from "@/lib/advisor/profile";
+import { cheapestFit } from "@/lib/advisor/matching";
 import { PassportUpload } from "@/components/advisor/PassportUpload";
 import type { PassportChecks } from "@/lib/advisor/passport";
 import { SendToSchools } from "@/components/advisor/SendToSchools";
+import { sendBlocks, schoolAffordable } from "@/lib/advisor/serious";
 import { OpenAdvisorButton } from "@/components/advisor/OpenAdvisorButton";
 import { isLocal, zar } from "@/lib/currency";
 import { SITE_URL } from "@/lib/constants";
@@ -117,6 +119,7 @@ export default async function PlanPage({ params }: { params: Promise<{ id: strin
   const pd = (verifiedDoc?.checks as PassportChecks | undefined)?.data;
   const passportDetails = pd ? { name: pd.fullName, number: pd.passportNumber, nationality: pd.nationality, birthDate: pd.birthDate, expiryDate: pd.expiryDate } : null;
   const ready = referralReady(plan.profile);
+  const { score } = readiness(plan.profile, await cheapestFit(plan.profile));
   const missingInfo = ready.missing.filter((m) => m !== "passportVerified");
 
   const stageDone = [
@@ -217,7 +220,9 @@ export default async function PlanPage({ params }: { params: Promise<{ id: strin
               planId={plan.id}
               lang={plan.lang}
               ready={ready.ok}
-              schools={plan.schools.map((s) => ({ slug: s.slug, name: ar ? s.nameAr : s.name, emailOnFile: Boolean(s.contactEmail) }))}
+              schools={plan.schools.map((s) => ({ slug: s.slug, name: ar ? s.nameAr : s.name, emailOnFile: Boolean(s.contactEmail), affordable: schoolAffordable(plan.profile, s) }))}
+              blocks={sendBlocks(plan.profile, score)}
+              suspended={plan.supportStatus === "suspended"}
               sent={refs.map((r) => ({ schoolId: r.schoolId, status: r.status }))}
               schoolIds={Object.fromEntries(plan.schools.map((s) => [s.slug, s.id]))}
               signedBy={plan.studentSignedName}
