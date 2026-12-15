@@ -7,6 +7,7 @@ import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
 import { getLang } from "@/lib/i18n/get-lang";
 import { dictionaries } from "@/lib/i18n/dictionaries";
+import { NextStep } from "@/components/NextStep";
 
 export const dynamic = "force-dynamic";
 
@@ -93,6 +94,13 @@ export default async function AccommodationPage() {
               );
             })}
           </div>
+          <NextStep
+            lang={lang}
+            source="accommodation"
+            className="mt-12"
+            title={lang === "en" ? "Housing is easier with a school picked" : "السكن أسهل بعد اختيار المدرسة"}
+            prompt={lang === "en" ? "I'm looking at student accommodation. Which school and housing fit my budget? Help me plan it." : "أبحث عن سكن طلابي. أي مدرسة وسكن يناسبان ميزانيتي؟ ساعدني أخطط."}
+          />
         </div>
       </main>
       <SiteFooter />

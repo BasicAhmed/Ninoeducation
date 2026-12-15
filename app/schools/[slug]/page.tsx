@@ -4,7 +4,6 @@ import { schoolMetadata, schoolName, schoolShortEn, schoolLongEn } from "@/lib/s
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
-import { ExternalLink } from "lucide-react";
 import { getSchoolBySlug } from "@/lib/schools";
 import { SITE_URL } from "@/lib/constants";
 import { formatUsdRange } from "@/lib/currency";
@@ -131,7 +130,7 @@ export default async function SchoolProfilePage({
             )}
             <div className="mt-8 flex flex-wrap gap-3">
               <Link
-                href={`/apply?school=${school.slug}`}
+                href={`${en ? "/en" : ""}/apply?school=${school.slug}`}
                 className="rounded-full bg-nino-orange px-6 py-3 text-sm font-medium text-white hover:bg-nino-ink"
               >
                 {t.applyTo} {name}
@@ -143,17 +142,6 @@ export default async function SchoolProfilePage({
               >
                 {en ? `Ask Nino about ${name}` : `اسأل نينو عن ${name}`}
               </AskNino>
-              {school.websiteUrl && (
-                <a
-                  href={school.websiteUrl}
-                  target="_blank"
-                  rel="noopener noreferrer nofollow"
-                  className="flex items-center gap-1.5 rounded-full border border-nino-ink/20 px-6 py-3 text-sm font-medium text-nino-ink hover:border-nino-ink"
-                >
-                  {t.visitWebsite}
-                  <ExternalLink size={14} />
-                </a>
-              )}
             </div>
           </div>
         </section>
@@ -224,7 +212,7 @@ export default async function SchoolProfilePage({
               <span dir="ltr">★ {school.rating.toFixed(1)} / 5</span>
             </div>
             <Link
-              href={`/apply?school=${school.slug}`}
+              href={`${en ? "/en" : ""}/apply?school=${school.slug}`}
               className="mt-6 block rounded-full bg-nino-ink py-3 text-center text-sm font-medium text-white hover:bg-nino-orange"
             >
               {t.apply}

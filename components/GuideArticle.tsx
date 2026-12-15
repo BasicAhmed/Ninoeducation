@@ -7,6 +7,7 @@ import { SITE_URL } from "@/lib/constants";
 // Bump when the guides are reviewed; shown on the page and in schema.
 const CONTENT_REVIEWED = "2026-12-15";
 import type { Lang } from "@/lib/i18n/dictionaries";
+import { NextStep } from "@/components/NextStep";
 
 export type FaqItem = { q: string; a: string };
 export type RelatedGuide = { title: string; href: string };
@@ -158,25 +159,19 @@ export function GuideArticle({
             </section>
           )}
 
-          {/* Final CTA */}
-          <div className="mt-16 rounded-2xl bg-nino-ink px-8 py-10 text-center text-white">
-            <h2 className="font-display text-2xl">{t.ctaTitle}</h2>
-            <p className="mt-2 text-white/70">{t.ctaBody}</p>
-            <div className="mt-6 flex flex-wrap justify-center gap-3">
-              <Link
-                href={lang === "en" ? "/en/apply" : "/apply"}
-                className="rounded-full bg-nino-orange px-6 py-3 text-sm font-medium hover:bg-white hover:text-nino-ink"
-              >
-                {t.applyNow}
-              </Link>
-              <Link
-                href={lang === "en" ? "/en/schools" : "/schools"}
-                className="rounded-full border border-white/40 px-6 py-3 text-sm font-medium hover:bg-white/10"
-              >
-                {t.browseSchools}
-              </Link>
-            </div>
-          </div>
+          {/* Final CTA: every guide ends on a next step with Nino */}
+          <NextStep
+            lang={lang}
+            source={`guide:${path}`}
+            className="mt-16"
+            title={t.ctaTitle}
+            body={t.ctaBody}
+            prompt={
+              lang === "en"
+                ? `I just read "${title}". Based on that, what should I do next, and which schools fit me?`
+                : `قرأت للتو "${title}". بناءً على ذلك، ما خطوتي التالية وأي المدارس تناسبني؟`
+            }
+          />
         </article>
       </main>
       <SiteFooter />

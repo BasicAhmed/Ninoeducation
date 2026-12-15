@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import type { Lang } from "@/lib/i18n/dictionaries";
+import { NextStep } from "@/components/NextStep";
 
 const LICENSE_BASE_USD: Record<string, number> = {
   PPL: 12000,
@@ -160,6 +161,18 @@ export function CostCalculator({ lang }: { lang: Lang }) {
           <div className="text-end font-display text-3xl text-nino-orange">${formatUsd(total)}</div>
         </div>
         <p className="mt-4 text-xs text-nino-ink/50">{t.disclaimer}</p>
+        <NextStep
+          lang={lang}
+          source="calculator"
+          className="mt-6"
+          title={lang === "en" ? "Get the exact number for real schools" : "اعرف الرقم الدقيق لمدارس حقيقية"}
+          body={lang === "en" ? "Nino matches you with schools that fit this budget and builds your full plan." : "نينو يطابقك مع المدارس المناسبة لهذه الميزانية ويجهز خطتك الكاملة."}
+          prompt={
+            lang === "en"
+              ? `My cost estimate came to about $${formatUsd(total)} (training $${formatUsd(training)}). Which schools fit this budget, and what's my real total?`
+              : `حسبت التكلفة تقريبًا $${formatUsd(total)} (التدريب $${formatUsd(training)}). أي المدارس تناسب هذه الميزانية، وكم التكلفة الحقيقية؟`
+          }
+        />
       </div>
     </div>
   );

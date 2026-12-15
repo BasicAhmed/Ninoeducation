@@ -4,10 +4,10 @@ import { localHref } from "@/lib/i18n/href";
 import Link from "next/link";
 import Image from "next/image";
 import {
-  Compass,
+  Sparkles,
+  Send,
   Plane,
   Wallet,
-  PhoneCall,
   ShieldCheck,
   ListChecks,
   Home as HomeIcon,
@@ -89,11 +89,12 @@ export default async function Home() {
   const featured = schools.slice(0, 3);
   const accommodation = accommodations.slice(0, 3);
 
+  // Hero tiles: the first opens the AI advisor, the second applies.
   const quick = [
-    { href: "/quiz", icon: Compass },
-    { href: "/schools", icon: Plane },
-    { href: "/calculator", icon: Wallet },
-    { href: "/consultation", icon: PhoneCall },
+    { href: "/apply", icon: Sparkles, ask: true },
+    { href: "/apply", icon: Send, ask: false },
+    { href: "/schools", icon: Plane, ask: false },
+    { href: "/calculator", icon: Wallet, ask: false },
   ].map((q, i) => ({ ...q, ...h.quick[i] }));
 
   const w = dict.whyNotAlone;
@@ -258,27 +259,25 @@ export default async function Home() {
               {quick.map((q, i) => {
                 const Icon = q.icon;
                 const main = i === 0;
-                return (
-                  <Link
-                    key={q.href}
-                    href={localHref(lang, q.href)}
-                    className={`fade-up group relative flex flex-col gap-3.5 overflow-hidden rounded-[18px] border p-4 backdrop-blur-md transition duration-300 hover:-translate-y-1 ${
-                      main
-                        ? "border-nino-orange bg-nino-orange hover:bg-[#ff6a24]"
-                        : "border-white/15 bg-white/[0.07] hover:border-nino-orange/60 hover:bg-white/[0.14]"
-                    }`}
-                    style={{ animationDelay: `${1 + i * 0.08}s` }}
-                  >
+                const cls = `fade-up group relative flex flex-col gap-3.5 overflow-hidden rounded-[18px] border p-4 text-start backdrop-blur-md transition duration-300 hover:-translate-y-1 ${
+                  main
+                    ? "border-nino-orange bg-nino-orange hover:bg-[#ff6a24]"
+                    : i === 1
+                      ? "border-white bg-white text-nino-ink hover:bg-nino-cream"
+                      : "border-white/15 bg-white/[0.07] hover:border-nino-orange/60 hover:bg-white/[0.14]"
+                }`;
+                const inner = (
+                  <>
                     <span
                       className={`flex h-[38px] w-[38px] items-center justify-center rounded-xl ${
-                        main ? "bg-white/20" : "bg-white/[0.12]"
+                        main ? "bg-white/20" : i === 1 ? "bg-nino-orange/10 text-nino-orange" : "bg-white/[0.12]"
                       }`}
                     >
                       <Icon size={20} />
                     </span>
                     <span>
                       <strong className="block text-[15px] font-semibold">{q.title}</strong>
-                      <small className={`mt-0.5 block text-xs ${main ? "text-white/85" : "text-white/65"}`}>
+                      <small className={`mt-0.5 block text-xs ${main ? "text-white/85" : i === 1 ? "text-nino-ink/60" : "text-white/65"}`}>
                         {q.desc}
                       </small>
                     </span>
@@ -286,6 +285,15 @@ export default async function Home() {
                       size={16}
                       className="absolute end-4 top-4 opacity-60 transition group-hover:opacity-100 ltr:group-hover:translate-x-1 rtl:group-hover:-translate-x-1"
                     />
+                  </>
+                );
+                return q.ask ? (
+                  <AskNino key="ask" icon={false} fallbackHref={localHref(lang, q.href)} className={cls}>
+                    {inner}
+                  </AskNino>
+                ) : (
+                  <Link key={q.href} href={localHref(lang, q.href)} className={cls} style={{ animationDelay: `${1 + i * 0.08}s` }}>
+                    {inner}
                   </Link>
                 );
               })}
@@ -576,24 +584,18 @@ export default async function Home() {
               <h2 className="mx-auto max-w-2xl font-display text-3xl md:text-5xl">{dict.finalCta.title}</h2>
               <p className="mx-auto mt-3 max-w-md text-white/90">{dict.finalCta.subtitle}</p>
               <div className="mt-8 flex flex-wrap items-center justify-center gap-2.5">
+                <AskNino
+                  fallbackHref={localHref(lang, "/apply")}
+                  className="inline-flex items-center gap-2 rounded-full bg-white px-7 py-3.5 text-sm font-semibold text-nino-ink transition hover:bg-nino-ink hover:text-white active:scale-95"
+                >
+                  {lang === "en" ? "Ask Nino" : "اسأل نينو"}
+                </AskNino>
                 <Link
                   href={localHref(lang, "/apply")}
-                  className="rounded-full bg-white px-7 py-3.5 text-sm font-semibold text-nino-ink transition hover:bg-nino-ink hover:text-white active:scale-95"
+                  className="rounded-full border border-white/55 px-6 py-3.5 text-sm font-semibold transition hover:bg-white/10 active:scale-95"
                 >
                   {dict.finalCta.ctaApply}
                 </Link>
-                <Link
-                  href={localHref(lang, "/quiz")}
-                  className="rounded-full border border-white/55 px-6 py-3.5 text-sm font-semibold transition hover:bg-white/10 active:scale-95"
-                >
-                  {dict.finalCta.ctaQuiz}
-                </Link>
-                <AskNino
-                  fallbackHref={localHref(lang, "/consultation")}
-                  className="inline-flex items-center gap-2 rounded-full border border-white/55 px-6 py-3.5 text-sm font-semibold transition hover:bg-white/10 active:scale-95"
-                >
-                  {lang === "en" ? "Ask Nino AI" : "اسأل نينو"}
-                </AskNino>
               </div>
               <p className="mt-7 text-sm text-white/85">
                 {h.communityLine}{" "}

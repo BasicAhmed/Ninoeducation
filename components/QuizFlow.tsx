@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { SchoolCard } from "@/components/SchoolCard";
 import { dictionaries, type Lang } from "@/lib/i18n/dictionaries";
+import { NextStep } from "@/components/NextStep";
 
 type School = {
   id: string;
@@ -67,9 +68,20 @@ export function QuizFlow({ schools, lang }: { schools: School[]; lang: Lang }) {
             ))}
           </div>
         )}
+        <NextStep
+          lang={lang}
+          source="quiz"
+          className="mt-8"
+          title={lang === "en" ? "Turn this into your Pilot Plan" : "حوّل النتيجة إلى خطة طيار"}
+          prompt={
+            lang === "en"
+              ? `I did the school quiz: goal ${goal ?? "not sure"}, budget up to ${budget && budget < 1e8 ? `$${budget.toLocaleString("en-US")}` : "flexible"}, ${needsAccommodation ? "I need accommodation" : "no accommodation needed"}. It suggested ${matches.map((m) => m.slug).join(", ") || "no schools"}. Help me choose and build my plan.`
+              : `عملت اختبار المدارس: هدفي ${goal ?? "غير محدد"}، ميزانيتي حتى ${budget && budget < 1e8 ? `$${budget.toLocaleString("en-US")}` : "مرنة"}، ${needsAccommodation ? "أحتاج سكن" : "لا أحتاج سكن"}. اقترح ${matches.map((m) => m.slug).join("، ") || "لا مدارس"}. ساعدني أختار وأجهز خطتي.`
+          }
+        />
         <button
           onClick={() => setStep(0)}
-          className="mt-8 text-sm font-medium text-nino-orange hover:underline"
+          className="mt-6 text-sm font-medium text-nino-orange hover:underline"
         >
           {t.retake}
         </button>
