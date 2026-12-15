@@ -88,6 +88,8 @@ export async function POST(req: Request) {
     tier: row.tier,
   };
   let messages: Msg[] = [...((row.messages as Msg[]) ?? []), { role: "user", content: text }];
+  // Everything from here on is produced in this request.
+  const baseLen = messages.length;
 
   // Slow side effects (PDF rendering, emails) run after the reply has
   // finished streaming, so the chat never waits on them or times out.
@@ -118,12 +120,12 @@ export async function POST(req: Request) {
             const s = client.messages.stream({
               model: MODEL,
               max_tokens: 1024,
-              // A chat reply doesn't need extended thinking: off keeps answers
-              // fast and the history free of signed thinking blocks.
-              thinking: { type: "disabled" },
+              // This model's way of switching off up-front thinking: it only
+              // thinks between tool calls ("disabled" is rejected).
+              thinking: { type: "between_tools" } as unknown as Anthropic.ThinkingConfigParam,
               system: systemPrompt(lang, state.profile, r.missing),
               tools: TOOLS,
-              messages: sanitize(trimHistory(messages)),
+              messages: sanitize(trimHistory(messages).slice(), Math.max(0, trimHistory(messages).length - (messages.length - baseLen))),
             });
             let streamed = false;
             s.on("text", (delta) => {
@@ -150,9 +152,9 @@ export async function POST(req: Request) {
           }
           messages.push({
             role: "assistant",
-            content: final.content.filter(
-              (b) => !(b.type === "text" && !b.text.trim()) && (b.type as string) !== "thinking" && (b.type as string) !== "redacted_thinking",
-            ),
+            // Keep this request's thinking blocks for the tool loop; they're
+            // stripped before saving.
+            content: final.content.filter((b) => !(b.type === "text" && !b.text.trim())),
           });
 
           if (final.stop_reason !== "tool_use") break;
@@ -186,7 +188,7 @@ export async function POST(req: Request) {
       // Final score with real school prices, then persist.
       try {
         const r = readiness(state.profile, await cheapestFit(state.profile));
-        messages = trimHistory(messages, 60);
+        messages = sanitize(trimHistory(messages, 60));
         await db
           .update(advisorSessions)
           .set({

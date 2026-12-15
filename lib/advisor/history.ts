@@ -9,20 +9,20 @@ type Msg = Anthropic.MessageParam;
  * (a timeout mid-tool, a dropped connection) must never break the chat
  * for good.
  */
-export function sanitize(messages: Msg[]): Msg[] {
-  const blocks = (m: Msg) =>
+export function sanitize(messages: Msg[], keepThinkingFrom = Infinity): Msg[] {
+  const blocks = (m: Msg, keepThinking: boolean) =>
     (typeof m.content === "string" ? [{ type: "text", text: m.content } as Anthropic.TextBlockParam] : (m.content as Anthropic.ContentBlockParam[])).filter(
       (b) =>
         !(b.type === "text" && !(b as Anthropic.TextBlockParam).text.trim()) &&
-        // Thinking blocks are signed for the request that produced them and
-        // are rejected if replayed in a later request, so never resend them.
-        (b.type as string) !== "thinking" &&
-        (b.type as string) !== "redacted_thinking",
+        // Thinking blocks are signed for the request that produced them:
+        // they must be passed back within that request's tool loop, but are
+        // rejected if replayed in a later request.
+        (keepThinking || ((b.type as string) !== "thinking" && (b.type as string) !== "redacted_thinking")),
     );
   const out: { role: "user" | "assistant"; content: Anthropic.ContentBlockParam[] }[] = [];
-  for (const m of messages) {
+  for (const [idx, m] of messages.entries()) {
     if (m.role !== "user" && m.role !== "assistant") continue;
-    const c = blocks(m);
+    const c = blocks(m, idx >= keepThinkingFrom);
     if (!c.length) continue;
     const last = out[out.length - 1];
     if (last && last.role === m.role) last.content.push(...c);
