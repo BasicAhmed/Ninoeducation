@@ -59,8 +59,18 @@ function yymmdd(s: string, future: boolean) {
 }
 
 export function parseMrz(line1: string, line2: string) {
-  const l1 = line1.replace(/\s/g, "").toUpperCase();
-  const l2 = line2.replace(/\s/g, "").toUpperCase();
+  let l1 = line1.replace(/\s/g, "").replace(/[«‹]/g, "<").toUpperCase();
+  let l2 = line2.replace(/\s/g, "").replace(/[«‹]/g, "<").toUpperCase();
+  // Reading the long runs of "<" fillers, a model often miscounts them by
+  // one or two. Fillers count as zero in every checksum, so rebuild both
+  // lines at the standard 44 characters before checking.
+  l1 = l1.replace(/<+$/, "").padEnd(44, "<").slice(0, 44);
+  if (l2.length !== 44 && l2.length >= 30) {
+    const head = l2.slice(0, 28); // document no. … expiry check digit
+    const composite = l2.slice(-1);
+    const personal = l2.slice(28, -1).replace(/<+$/, "");
+    l2 = head + personal.padEnd(15, "<").slice(0, 15) + composite;
+  }
   if (l1.length !== 44 || l2.length !== 44 || !l1.startsWith("P")) return null;
 
   const doc = l2.slice(0, 9);
