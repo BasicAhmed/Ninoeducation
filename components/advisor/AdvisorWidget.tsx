@@ -229,7 +229,7 @@ export function AdvisorWidget({ lang }: { lang: Lang }) {
             } else if (ev.t === "registered") {
               patchLast((m) => ({ ...m, ref: ev.ref }));
               track("advisor_registered");
-            } else if (ev.t === "error") setError(ev.code);
+            } else if (ev.t === "error") setError(ev.status ? `${ev.code}:${ev.status}` : ev.code);
           }
         }
       } catch (e) {
@@ -247,7 +247,8 @@ export function AdvisorWidget({ lang }: { lang: Lang }) {
 
   if (pathname?.startsWith("/admin") || pathname?.startsWith("/r/")) return null;
 
-  const errText = error ? t.errors[error as keyof typeof t.errors] ?? t.errors.model : null;
+  const [errKey, errStatus] = (error ?? "").split(":");
+  const errText = error ? (t.errors[errKey as keyof typeof t.errors] ?? t.errors.model) + (errStatus ? ` (E${errStatus})` : "") : null;
 
   return (
     <>

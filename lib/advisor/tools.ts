@@ -86,6 +86,8 @@ export type SessionState = {
   planId: string | null;
   score: number;
   tier: string;
+  /** Run slow work (PDF + emails) after the reply; falls back to running now. */
+  defer?: (fn: () => Promise<unknown>) => void;
 };
 
 export type ToolEffect = { type: "plan"; planId: string; url: string } | { type: "registered"; referenceCode: string | null };
@@ -146,7 +148,10 @@ export async function runTool(
       state.planId = planId;
       const url = `${SITE_URL}/plan/${planId}`;
       // Already registered? Send the PDF now.
-      if (state.applicationId) await sendPlanWelcome(planId, null);
+      if (state.applicationId) {
+        const appId = state.applicationId;
+        (state.defer ?? ((fn) => void fn()))(() => sendPlanWelcome(planId, null).then(() => appId));
+      }
       return {
         result: { planUrl: url, emailed: Boolean(state.applicationId), tell: "A card with the plan link and PDF button is shown to the student automatically, so do not paste the URL. Tell them it is ready, that they can share it with family, then ask for email and WhatsApp to send it." },
         effect: { type: "plan", planId, url },
@@ -167,7 +172,9 @@ export async function runTool(
       let emailed = false;
       if (state.planId) {
         await db.update(pilotPlans).set({ applicationId: synced.id, profile: state.profile }).where(eq(pilotPlans.id, state.planId));
-        emailed = await sendPlanWelcome(state.planId, synced.referenceCode);
+        const planId = state.planId;
+        (state.defer ?? ((fn) => void fn()))(() => sendPlanWelcome(planId, synced.referenceCode));
+        emailed = true;
       }
       return {
         result: {

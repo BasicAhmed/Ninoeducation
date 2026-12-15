@@ -1,12 +1,14 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { createHash, randomUUID } from "crypto";
 import { and, eq, gte, sql } from "drizzle-orm";
+import { after } from "next/server";
 import { db } from "@/db/client";
 import { advisorSessions } from "@/db/schema";
 import { systemPrompt } from "@/lib/advisor/prompt";
 import { readiness, type StudentProfile } from "@/lib/advisor/profile";
 import { cheapestFit } from "@/lib/advisor/matching";
 import { TOOLS, runTool, type SessionState } from "@/lib/advisor/tools";
+import { sanitize } from "@/lib/advisor/history";
 
 // Streams the AI advisor's reply as newline-delimited JSON events:
 //   {"t":"session","id"}  {"t":"text","d"}  {"t":"plan","url"}
@@ -87,6 +89,17 @@ export async function POST(req: Request) {
   };
   let messages: Msg[] = [...((row.messages as Msg[]) ?? []), { role: "user", content: text }];
 
+  // Slow side effects (PDF rendering, emails) run after the reply has
+  // finished streaming, so the chat never waits on them or times out.
+  const deferred: (() => Promise<unknown>)[] = [];
+  state.defer = (fn) => deferred.push(fn);
+  let finishStream: () => void = () => {};
+  const streamDone = new Promise<void>((res) => (finishStream = res));
+  after(async () => {
+    await streamDone;
+    for (const fn of deferred) await fn().catch((err) => console.error("[advisor] deferred task failed:", err));
+  });
+
   const client = new Anthropic();
   const encoder = new TextEncoder();
 
@@ -101,21 +114,38 @@ export async function POST(req: Request) {
       try {
         for (let round = 0; round < MAX_TOOL_ROUNDS; round++) {
           const r = readiness(state.profile);
-          const s = client.messages.stream({
-            model: MODEL,
-            max_tokens: 1024,
-            system: systemPrompt(lang, state.profile, r.missing),
-            tools: TOOLS,
-            messages: trimHistory(messages),
-          });
-          s.on("text", (delta) => {
-            if (needBreak && wroteText) send({ t: "text", d: "\n\n" });
-            needBreak = false;
-            wroteText = true;
-            send({ t: "text", d: delta });
-          });
-          const final = await s.finalMessage();
-          messages.push({ role: "assistant", content: final.content });
+          const call = () => {
+            const s = client.messages.stream({
+              model: MODEL,
+              max_tokens: 1024,
+              system: systemPrompt(lang, state.profile, r.missing),
+              tools: TOOLS,
+              messages: sanitize(trimHistory(messages)),
+            });
+            let streamed = false;
+            s.on("text", (delta) => {
+              streamed = true;
+              if (needBreak && wroteText) send({ t: "text", d: "\n\n" });
+              needBreak = false;
+              wroteText = true;
+              send({ t: "text", d: delta });
+            });
+            return s.finalMessage().catch((err) => {
+              throw Object.assign(err, { streamed });
+            });
+          };
+          let final: Anthropic.Message;
+          try {
+            final = await call();
+          } catch (err) {
+            // Overloaded / rate limited / network blip: retry once, unless
+            // half an answer was already shown.
+            const status = (err as { status?: number }).status;
+            if ((err as { streamed?: boolean }).streamed || (status && status < 429 && status !== 408)) throw err;
+            await new Promise((res) => setTimeout(res, 1200));
+            final = await call();
+          }
+          messages.push({ role: "assistant", content: final.content.filter((b) => !(b.type === "text" && !b.text.trim())) });
 
           if (final.stop_reason !== "tool_use") break;
 
@@ -136,8 +166,9 @@ export async function POST(req: Request) {
           needBreak = true;
         }
       } catch (err) {
-        console.error("[advisor] model call failed:", err);
-        send({ t: "error", code: "model" });
+        const status = (err as { status?: number }).status;
+        console.error(`[advisor] model call failed (session ${state.id}, status ${status ?? "?"}):`, err);
+        send({ t: "error", code: "model", status: status ?? 0 });
       }
 
       // Final score with real school prices, then persist.
@@ -162,6 +193,7 @@ export async function POST(req: Request) {
       }
       send({ t: "done" });
       controller.close();
+      finishStream();
     },
   });
 
