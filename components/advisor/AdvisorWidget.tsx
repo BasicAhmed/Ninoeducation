@@ -128,6 +128,7 @@ export function AdvisorWidget({ lang }: { lang: Lang }) {
   const [error, setError] = useState<string | null>(null);
   const [errDetail, setErrDetail] = useState<string | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
 
   // The panel grows out of whatever was tapped (the launcher by default)
   // as an expanding circle, then the conversation fades up into place.
@@ -141,7 +142,7 @@ export function AdvisorWidget({ lang }: { lang: Lang }) {
   }
   function closePanel() {
     setPhase("closing");
-    setTimeout(() => setPhase("closed"), 460);
+    setTimeout(() => setPhase("closed"), 520);
   }
 
   useEffect(() => {
@@ -168,17 +169,41 @@ export function AdvisorWidget({ lang }: { lang: Lang }) {
     save({ sessionId, messages });
   }, [sessionId, messages]);
 
+  // Keep the latest message in view by scrolling only the chat list.
+  // (scrollIntoView would also scroll the page behind on iPhone.)
   useEffect(() => {
-    endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+    const el = scrollRef.current;
+    if (el) el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
   }, [messages, busy, open]);
 
-  // Lock page scroll behind the full-screen panel.
+  // Freeze the page behind the panel. iOS ignores overflow:hidden on the
+  // body, so pin the body in place and restore the scroll position after.
   useEffect(() => {
     if (!open) return;
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
+    const y = window.scrollY;
+    const b = document.body.style;
+    const prev = { position: b.position, top: b.top, width: b.width, overflow: b.overflow };
+    Object.assign(b, { position: "fixed", top: `-${y}px`, width: "100%", overflow: "hidden" });
     return () => {
-      document.body.style.overflow = prev;
+      Object.assign(b, prev);
+      window.scrollTo(0, y);
+    };
+  }, [open]);
+
+  // Size the panel to the *visible* viewport so the input sits right on
+  // top of the phone keyboard instead of the page peeking through.
+  const [vp, setVp] = useState<{ top: number; height: number } | null>(null);
+  useEffect(() => {
+    if (!open || !window.visualViewport) return;
+    const v = window.visualViewport;
+    const update = () => setVp({ top: v.offsetTop, height: v.height });
+    const raf = requestAnimationFrame(update);
+    v.addEventListener("resize", update);
+    v.addEventListener("scroll", update);
+    return () => {
+      cancelAnimationFrame(raf);
+      v.removeEventListener("resize", update);
+      v.removeEventListener("scroll", update);
     };
   }, [open]);
 
@@ -252,6 +277,12 @@ export function AdvisorWidget({ lang }: { lang: Lang }) {
 
   if (pathname?.startsWith("/admin") || pathname?.startsWith("/r/")) return null;
 
+  // Big enough to cover the screen from wherever the circle starts.
+  const radius =
+    typeof window === "undefined"
+      ? 0
+      : Math.hypot(Math.max(origin.x, window.innerWidth - origin.x), Math.max(origin.y, window.innerHeight - origin.y)) + 8;
+
   const [errKey, errStatus] = (error ?? "").split(":");
   const errText = error ? (t.errors[errKey as keyof typeof t.errors] ?? t.errors.model) + (errStatus ? ` (E${errStatus})` : "") : null;
 
@@ -273,15 +304,35 @@ export function AdvisorWidget({ lang }: { lang: Lang }) {
       )}
 
       {open && (
+        // The reveal: a circle that grows from the tapped button. Animating
+        // transform (not clip-path) keeps it on the GPU, so it stays smooth
+        // on phones.
+        <div
+          aria-hidden="true"
+          className="pointer-events-none fixed z-[59] rounded-full bg-nino-cream"
+          style={{
+            left: origin.x - radius,
+            top: origin.y - radius,
+            width: radius * 2,
+            height: radius * 2,
+            transform: `scale(${phase === "open" ? 1 : 0})`,
+            transition: `transform ${phase === "closing" ? 380 : 480}ms cubic-bezier(0.65, 0, 0.25, 1) ${phase === "closing" ? "120ms" : "0ms"}`,
+            willChange: "transform",
+          }}
+        />
+      )}
+      {open && (
         <div
           role="dialog"
           aria-modal="true"
           aria-label={t.title}
           onKeyDown={(e) => e.key === "Escape" && closePanel()}
-          className="fixed inset-0 z-[60] flex flex-col bg-nino-cream"
+          className="fixed inset-x-0 z-[60] flex flex-col bg-nino-cream"
           style={{
-            clipPath: `circle(${phase === "open" ? "150vmax" : "0px"} at ${origin.x}px ${origin.y}px)`,
-            transition: "clip-path 520ms cubic-bezier(0.7, 0, 0.2, 1)",
+            top: vp ? vp.top : 0,
+            height: vp ? vp.height : "100dvh",
+            opacity: phase === "open" ? 1 : 0,
+            transition: `opacity ${phase === "open" ? 260 : 140}ms ease ${phase === "open" ? "260ms" : "0ms"}`,
           }}
         >
           <div className="bg-nino-ink text-white" style={{ paddingTop: "env(safe-area-inset-top)" }}>
@@ -302,7 +353,7 @@ export function AdvisorWidget({ lang }: { lang: Lang }) {
           </div>
           </div>
 
-          <div className="flex-1 overflow-y-auto">
+          <div ref={scrollRef} className="flex-1 overflow-y-auto overscroll-contain">
           <div
             className="mx-auto max-w-2xl space-y-3 px-4 py-4 text-[15px] leading-relaxed transition-all duration-500 [overflow-wrap:anywhere]"
             style={{ opacity: phase === "open" ? 1 : 0, transform: phase === "open" ? "none" : "translateY(16px)", transitionDelay: phase === "open" ? "260ms" : "0ms" }}
