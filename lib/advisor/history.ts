@@ -12,7 +12,12 @@ type Msg = Anthropic.MessageParam;
 export function sanitize(messages: Msg[]): Msg[] {
   const blocks = (m: Msg) =>
     (typeof m.content === "string" ? [{ type: "text", text: m.content } as Anthropic.TextBlockParam] : (m.content as Anthropic.ContentBlockParam[])).filter(
-      (b) => !(b.type === "text" && !(b as Anthropic.TextBlockParam).text.trim()),
+      (b) =>
+        !(b.type === "text" && !(b as Anthropic.TextBlockParam).text.trim()) &&
+        // Thinking blocks are signed for the request that produced them and
+        // are rejected if replayed in a later request, so never resend them.
+        (b.type as string) !== "thinking" &&
+        (b.type as string) !== "redacted_thinking",
     );
   const out: { role: "user" | "assistant"; content: Anthropic.ContentBlockParam[] }[] = [];
   for (const m of messages) {

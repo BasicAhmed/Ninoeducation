@@ -126,6 +126,8 @@ export async function verifyPassport(image: Buffer, mediaType: "image/jpeg" | "i
   const msg = await client.messages.create({
     model: process.env.ADVISOR_MODEL || "claude-sonnet-5-5",
     max_tokens: 600,
+    // Forced tool use isn't compatible with extended thinking.
+    thinking: { type: "disabled" },
     tools: [READ_TOOL],
     tool_choice: { type: "tool", name: "report_document" },
     messages: [

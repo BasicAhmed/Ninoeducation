@@ -118,6 +118,9 @@ export async function POST(req: Request) {
             const s = client.messages.stream({
               model: MODEL,
               max_tokens: 1024,
+              // A chat reply doesn't need extended thinking: off keeps answers
+              // fast and the history free of signed thinking blocks.
+              thinking: { type: "disabled" },
               system: systemPrompt(lang, state.profile, r.missing),
               tools: TOOLS,
               messages: sanitize(trimHistory(messages)),
@@ -145,7 +148,12 @@ export async function POST(req: Request) {
             await new Promise((res) => setTimeout(res, 1200));
             final = await call();
           }
-          messages.push({ role: "assistant", content: final.content.filter((b) => !(b.type === "text" && !b.text.trim())) });
+          messages.push({
+            role: "assistant",
+            content: final.content.filter(
+              (b) => !(b.type === "text" && !b.text.trim()) && (b.type as string) !== "thinking" && (b.type as string) !== "redacted_thinking",
+            ),
+          });
 
           if (final.stop_reason !== "tool_use") break;
 
