@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { track } from "@vercel/analytics";
 import { ArrowUp, FileText, Sparkles, X } from "lucide-react";
 import type { Lang } from "@/lib/i18n/dictionaries";
-import { WHATSAPP_NUMBER } from "@/lib/constants";
+import { localHref } from "@/lib/i18n/href";
 
 type Msg = { role: "user" | "assistant"; text: string; plan?: { url: string; id: string }; ref?: string | null };
 
@@ -23,12 +23,12 @@ const COPY = {
     pdf: "PDF",
     registered: "تم تسجيلك! رقم رحلتك",
     errors: {
-      model: "حصل خطأ مؤقت. جرّب مرة ثانية أو راسلنا على واتساب.",
-      rate_limited: "وصلت للحد اليومي للمحادثات. كلّمنا على واتساب وبنكمل معك.",
-      session_full: "المحادثة طالت! كمل معنا على واتساب.",
-      not_configured: "المستشار غير متاح الآن. راسلنا على واتساب.",
+      model: "حصل خطأ مؤقت. جرّب مرة ثانية.",
+      rate_limited: "وصلت للحد اليومي للمحادثات. احجز مكالمة مجانية ونكمل معك.",
+      session_full: "المحادثة طالت! احجز مكالمة مجانية ونكمل معك.",
+      not_configured: "المستشار غير متاح الآن. احجز مكالمة مجانية.",
     },
-    wa: "تكلم مع إنسان على واتساب",
+    wa: "احجز مكالمة مع مستشار",
     privacy: "المحادثة محفوظة لتحسين خدمتك. لا تشارك بيانات حساسة هنا.",
   },
   en: {
@@ -44,12 +44,12 @@ const COPY = {
     pdf: "PDF",
     registered: "You're registered! Flight number",
     errors: {
-      model: "Something went wrong. Try again or message us on WhatsApp.",
-      rate_limited: "You've reached today's chat limit. Message us on WhatsApp and we'll continue.",
-      session_full: "This chat got long! Let's continue on WhatsApp.",
-      not_configured: "The advisor isn't available right now. Message us on WhatsApp.",
+      model: "Something went wrong. Please try again.",
+      rate_limited: "You've reached today's chat limit. Book a free call and we'll continue.",
+      session_full: "This chat got long! Book a free call and we'll continue.",
+      not_configured: "The advisor isn't available right now. Book a free call.",
     },
-    wa: "Talk to a human on WhatsApp",
+    wa: "Book a call with an advisor",
     privacy: "Chats are saved to help us serve you. Don't share sensitive data here.",
   },
 };
@@ -113,7 +113,12 @@ function Rich({ text }: { text: string }) {
 export function AdvisorWidget({ lang }: { lang: Lang }) {
   const t = COPY[lang];
   const pathname = usePathname();
-  const [open, setOpen] = useState(false);
+  // closed → opening (mounted, clipped to a dot) → open (revealed) → closing
+  const [phase, setPhase] = useState<"closed" | "opening" | "open" | "closing">("closed");
+  const [origin, setOrigin] = useState({ x: 0, y: 0 });
+  const open = phase !== "closed";
+  const launcherRef = useRef<HTMLButtonElement>(null);
+  const sendRef = useRef<(text: string) => void>(() => {});
   // Lazy init from localStorage. The server renders the closed launcher
   // only, which doesn't depend on these, so hydration still matches.
   const [sessionId, setSessionId] = useState<string | null>(() => (typeof window === "undefined" ? null : load().sessionId));
@@ -123,19 +128,39 @@ export function AdvisorWidget({ lang }: { lang: Lang }) {
   const [error, setError] = useState<string | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
 
+  // The panel grows out of whatever was tapped (the launcher by default)
+  // as an expanding circle, then the conversation fades up into place.
+  function openPanel(at?: { x: number; y: number }, prompt?: string) {
+    const r = launcherRef.current?.getBoundingClientRect();
+    setOrigin(at ?? (r ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : { x: window.innerWidth / 2, y: window.innerHeight - 60 }));
+    setPhase("opening");
+    requestAnimationFrame(() => requestAnimationFrame(() => setPhase("open")));
+    track("advisor_open", { page: window.location.pathname });
+    if (prompt) setTimeout(() => sendRef.current(prompt), 520);
+  }
+  function closePanel() {
+    setPhase("closing");
+    setTimeout(() => setPhase("closed"), 460);
+  }
+
   useEffect(() => {
     // Opened from a plan page (maybe on another device): continue that
     // plan's conversation so the advisor keeps its context.
     const onOpen = (e: Event) => {
-      const sid = (e as CustomEvent<{ sessionId?: string }>).detail?.sessionId;
-      if (sid && load().sessionId !== sid) {
-        setSessionId(sid);
+      const d = (e as CustomEvent<{ sessionId?: string; prompt?: string; x?: number; y?: number }>).detail ?? {};
+      if (d.sessionId && load().sessionId !== d.sessionId) {
+        setSessionId(d.sessionId);
         setMessages([]);
       }
-      setOpen(true);
+      openPanel(d.x !== undefined && d.y !== undefined ? { x: d.x, y: d.y } : undefined, d.prompt);
     };
     window.addEventListener("nino:open-advisor", onOpen);
-    return () => window.removeEventListener("nino:open-advisor", onOpen);
+    // Lets "Ask Nino" buttons know the advisor is available on this page.
+    (window as unknown as { __ninoAdvisor?: boolean }).__ninoAdvisor = true;
+    return () => {
+      window.removeEventListener("nino:open-advisor", onOpen);
+      (window as unknown as { __ninoAdvisor?: boolean }).__ninoAdvisor = false;
+    };
   }, []);
 
   useEffect(() => {
@@ -146,11 +171,11 @@ export function AdvisorWidget({ lang }: { lang: Lang }) {
     endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
   }, [messages, busy, open]);
 
-  // Lock page scroll behind the full-screen panel on phones.
+  // Lock page scroll behind the full-screen panel.
   useEffect(() => {
     if (!open) return;
     const prev = document.body.style.overflow;
-    if (window.innerWidth < 768) document.body.style.overflow = "hidden";
+    document.body.style.overflow = "hidden";
     return () => {
       document.body.style.overflow = prev;
     };
@@ -216,6 +241,9 @@ export function AdvisorWidget({ lang }: { lang: Lang }) {
     },
     [busy, lang, pathname, sessionId],
   );
+  useEffect(() => {
+    sendRef.current = send;
+  }, [send]);
 
   if (pathname?.startsWith("/admin") || pathname?.startsWith("/r/")) return null;
 
@@ -225,11 +253,9 @@ export function AdvisorWidget({ lang }: { lang: Lang }) {
     <>
       {!open && (
         <button
+          ref={launcherRef}
           type="button"
-          onClick={() => {
-            setOpen(true);
-            track("advisor_open", { page: pathname ?? "" });
-          }}
+          onClick={() => openPanel()}
           className="fixed bottom-24 start-4 z-40 flex items-center gap-2 rounded-full bg-nino-ink py-3 pe-5 ps-4 text-sm font-medium text-white shadow-xl shadow-black/25 ring-1 ring-white/10 transition hover:scale-105 md:bottom-6"
         >
           <span className="relative flex h-6 w-6 items-center justify-center rounded-full bg-nino-orange">
@@ -243,10 +269,20 @@ export function AdvisorWidget({ lang }: { lang: Lang }) {
       {open && (
         <div
           role="dialog"
+          aria-modal="true"
           aria-label={t.title}
-          className="fixed inset-0 z-[60] flex flex-col bg-nino-cream md:inset-auto md:bottom-6 md:start-6 md:h-[640px] md:max-h-[85vh] md:w-[400px] md:overflow-hidden md:rounded-3xl md:shadow-2xl md:shadow-black/30 md:ring-1 md:ring-black/10"
+          onKeyDown={(e) => e.key === "Escape" && closePanel()}
+          className="fixed inset-0 z-[60] flex flex-col bg-nino-cream"
+          style={{
+            clipPath: `circle(${phase === "open" ? "150vmax" : "0px"} at ${origin.x}px ${origin.y}px)`,
+            transition: "clip-path 520ms cubic-bezier(0.7, 0, 0.2, 1)",
+          }}
         >
-          <div className="flex items-center gap-3 bg-nino-ink px-4 py-3 text-white" style={{ paddingTop: "max(0.75rem, env(safe-area-inset-top))" }}>
+          <div className="bg-nino-ink text-white" style={{ paddingTop: "env(safe-area-inset-top)" }}>
+          <div
+            className="mx-auto flex max-w-2xl items-center gap-3 px-4 py-3 transition-all duration-500"
+            style={{ opacity: phase === "open" ? 1 : 0, transform: phase === "open" ? "none" : "translateY(-8px)", transitionDelay: phase === "open" ? "180ms" : "0ms" }}
+          >
             <span className="flex h-9 w-9 items-center justify-center rounded-full bg-nino-orange">
               <Sparkles size={18} />
             </span>
@@ -254,12 +290,17 @@ export function AdvisorWidget({ lang }: { lang: Lang }) {
               <p className="text-sm font-semibold">{t.title}</p>
               <p className="text-xs text-white/60">{t.subtitle}</p>
             </div>
-            <button type="button" onClick={() => setOpen(false)} aria-label="Close" className="rounded-full p-2 hover:bg-white/10">
+            <button type="button" onClick={closePanel} aria-label="Close" className="rounded-full p-2 hover:bg-white/10">
               <X size={20} />
             </button>
           </div>
+          </div>
 
-          <div className="flex-1 space-y-3 overflow-y-auto px-4 py-4 text-[15px] leading-relaxed [overflow-wrap:anywhere]">
+          <div className="flex-1 overflow-y-auto">
+          <div
+            className="mx-auto max-w-2xl space-y-3 px-4 py-4 text-[15px] leading-relaxed transition-all duration-500 [overflow-wrap:anywhere]"
+            style={{ opacity: phase === "open" ? 1 : 0, transform: phase === "open" ? "none" : "translateY(16px)", transitionDelay: phase === "open" ? "260ms" : "0ms" }}
+          >
             <div className="max-w-[88%] space-y-1 rounded-2xl rounded-ss-md bg-white px-4 py-3 shadow-sm">
               <Rich text={t.hello} />
             </div>
@@ -326,12 +367,13 @@ export function AdvisorWidget({ lang }: { lang: Lang }) {
             {errText && (
               <div className="rounded-2xl bg-red-50 px-4 py-3 text-sm text-red-700">
                 {errText}{" "}
-                <a href={`https://wa.me/${WHATSAPP_NUMBER}`} target="_blank" rel="noopener noreferrer" className="font-medium underline">
-                  WhatsApp
+                <a href={localHref(lang, "/consultation")} className="font-medium underline">
+                  {t.wa}
                 </a>
               </div>
             )}
             <div ref={endRef} />
+          </div>
           </div>
 
           <form
@@ -339,10 +381,15 @@ export function AdvisorWidget({ lang }: { lang: Lang }) {
               e.preventDefault();
               send(input);
             }}
-            className="border-t border-nino-line bg-white px-3 pt-3"
-            style={{ paddingBottom: "max(0.75rem, env(safe-area-inset-bottom))" }}
+            className="border-t border-nino-line bg-white px-3 pt-3 transition-all duration-500"
+            style={{
+              paddingBottom: "max(0.75rem, env(safe-area-inset-bottom))",
+              opacity: phase === "open" ? 1 : 0,
+              transform: phase === "open" ? "none" : "translateY(24px)",
+              transitionDelay: phase === "open" ? "320ms" : "0ms",
+            }}
           >
-            <div className="flex items-end gap-2">
+            <div className="mx-auto flex max-w-2xl items-end gap-2">
               <textarea
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
@@ -366,9 +413,9 @@ export function AdvisorWidget({ lang }: { lang: Lang }) {
                 <ArrowUp size={20} />
               </button>
             </div>
-            <div className="flex items-center justify-between gap-2 py-2 text-[11px] text-nino-ink/45">
+            <div className="mx-auto flex max-w-2xl items-center justify-between gap-2 py-2 text-[11px] text-nino-ink/45">
               <span>{t.privacy}</span>
-              <a href={`https://wa.me/${WHATSAPP_NUMBER}`} target="_blank" rel="noopener noreferrer" className="shrink-0 text-[#1aa851] underline">
+              <a href={localHref(lang, "/consultation")} className="shrink-0 text-nino-orange underline">
                 {t.wa}
               </a>
             </div>

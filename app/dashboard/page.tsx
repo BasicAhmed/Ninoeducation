@@ -1,14 +1,15 @@
+import { AskNino } from "@/components/advisor/AskNino";
 import Link from "next/link";
 import { CheckCircle2, Clock } from "lucide-react";
-import { eq, desc, sql } from "drizzle-orm";
+import { desc, inArray, sql } from "drizzle-orm";
 import { db } from "@/db/client";
-import { applications } from "@/db/schema";
+import { applications, pilotPlans } from "@/db/schema";
 import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
 import { getLang } from "@/lib/i18n/get-lang";
 import { dictionaries } from "@/lib/i18n/dictionaries";
 import { requireStudentEmail, logoutStudent } from "@/lib/student-auth";
-import { LICENSE_LABELS, WHATSAPP_NUMBER, SITE_URL } from "@/lib/constants";
+import { LICENSE_LABELS, SITE_URL } from "@/lib/constants";
 
 export async function generateMetadata() {
   const lang = await getLang();
@@ -57,6 +58,17 @@ export default async function DashboardPage() {
 
   const firstName = rows[0]?.fullName?.trim().split(/\s+/)[0] || "";
 
+  // Pilot Plans made with the AI advisor for these applications.
+  let plans: { id: string; createdAt: string; studentSignedAt: string | null }[] = [];
+  try {
+    if (rows.length)
+      plans = await db
+        .select({ id: pilotPlans.id, createdAt: pilotPlans.createdAt, studentSignedAt: pilotPlans.studentSignedAt })
+        .from(pilotPlans)
+        .where(inArray(pilotPlans.applicationId, rows.map((r) => r.id)))
+        .orderBy(desc(pilotPlans.createdAt));
+  } catch {}
+
   return (
     <>
       <SiteHeader />
@@ -73,6 +85,29 @@ export default async function DashboardPage() {
               </button>
             </form>
           </div>
+
+          {plans[0] ? (
+            <Link
+              href={`/plan/${plans[0].id}`}
+              className="mt-6 flex items-center justify-between rounded-2xl bg-nino-ink p-5 text-white hover:bg-nino-orange"
+            >
+              <span>
+                <span className="block font-medium">{lang === "en" ? "Your Pilot Plan" : "خطة الطيار الخاصة بك"}</span>
+                <span className="text-sm text-white/65">
+                  {lang === "en" ? "Schools, budget, passport, signing and every update" : "المدارس، الميزانية، الجواز، التوقيع وكل التحديثات"}
+                </span>
+              </span>
+              <span className="text-nino-orange">{lang === "en" ? "→" : "←"}</span>
+            </Link>
+          ) : (
+            <AskNino
+              prompt={lang === "en" ? "Build my Pilot Plan." : "جهّز لي خطة الطيار."}
+              fallbackHref="/consultation"
+              className="mt-6 flex items-center gap-3 rounded-2xl bg-nino-ink p-5 font-medium text-white hover:bg-nino-orange"
+            >
+              {lang === "en" ? "Get your personal Pilot Plan with Nino AI" : "احصل على خطة طيار مخصصة مع نينو الذكي"}
+            </AskNino>
+          )}
 
           <Link
             href="/dashboard/visa"
@@ -103,7 +138,6 @@ export default async function DashboardPage() {
             {rows.map((app) => {
               const isRejected = app.status === "rejected";
               const currentIndex = STATUS_ORDER.indexOf(app.status);
-              const waMessage = `مرحبًا، رقم رحلتي هو ${app.referenceCode} — أريد الاستفسار عن طلبي.`;
 
               return (
                 <div key={app.id} className="rounded-2xl border border-nino-line bg-white p-6">
@@ -146,12 +180,13 @@ export default async function DashboardPage() {
                     </div>
                   </div>
 
-                  <a
-                    href={`https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(waMessage)}`}
-                    className="mt-5 inline-block rounded-full bg-[#25D366] px-5 py-2.5 text-sm font-medium text-white hover:opacity-90"
+                  <AskNino
+                    prompt={lang === "en" ? `My flight number is ${app.referenceCode}. What's my next step?` : `رقم رحلتي ${app.referenceCode}. ما خطوتي التالية؟`}
+                    fallbackHref={lang === "en" ? "/en/consultation" : "/consultation"}
+                    className="mt-5 inline-flex items-center gap-2 rounded-full bg-nino-ink px-5 py-2.5 text-sm font-medium text-white hover:bg-nino-orange"
                   >
-                    {t.contactUs}
-                  </a>
+                    {lang === "en" ? "Ask Nino AI" : "اسأل نينو"}
+                  </AskNino>
                 </div>
               );
             })}

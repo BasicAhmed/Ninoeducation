@@ -1,7 +1,8 @@
+import { AskNino } from "@/components/advisor/AskNino";
 import { localHref } from "@/lib/i18n/href";
 import { CITIES, NATIONALITIES } from "@/lib/landing-data";
 import Link from "next/link";
-import { WHATSAPP_NUMBER, WHATSAPP_COMMUNITY_LINK } from "@/lib/constants";
+import { WHATSAPP_COMMUNITY_LINK } from "@/lib/constants";
 import { getLang } from "@/lib/i18n/get-lang";
 import { dictionaries } from "@/lib/i18n/dictionaries";
 
@@ -75,12 +76,9 @@ export async function SiteFooter() {
           </div>
           <div>
             <p className="font-medium text-nino-ink">{t.contactHeading}</p>
-            <a
-              href={`https://wa.me/${WHATSAPP_NUMBER}`}
-              className="mt-2 inline-block hover:text-nino-orange"
-            >
-              {t.whatsapp}
-            </a>
+            <AskNino fallbackHref={localHref(lang, "/consultation")} icon={false} className="mt-2 inline-block hover:text-nino-orange">
+              {lang === "en" ? "Ask Nino AI" : "اسأل نينو (مستشار ذكي)"}
+            </AskNino>
             <a
               href={WHATSAPP_COMMUNITY_LINK}
               target="_blank"

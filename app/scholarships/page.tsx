@@ -1,3 +1,4 @@
+import { AskNino } from "@/components/advisor/AskNino";
 import { localHref } from "@/lib/i18n/href";
 import { pageMetadata } from "@/lib/seo";
 import Link from "next/link";
@@ -6,7 +7,7 @@ import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
 import { getLang } from "@/lib/i18n/get-lang";
 import { dictionaries } from "@/lib/i18n/dictionaries";
-import { SITE_URL, WHATSAPP_NUMBER } from "@/lib/constants";
+import { SITE_URL } from "@/lib/constants";
 
 export const generateMetadata = () => pageMetadata("/scholarships");
 
@@ -48,7 +49,6 @@ export default async function ScholarshipsPage() {
     })),
   };
 
-  const waLink = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(t.whatsappMessage)}`;
 
   return (
     <>
@@ -105,14 +105,13 @@ export default async function ScholarshipsPage() {
             <h2 className="mt-4 font-display text-2xl">{t.registerInterestTitle}</h2>
             <p className="mx-auto mt-2 max-w-lg text-white/70">{t.registerInterestBody}</p>
             <div className="mt-6 flex flex-wrap justify-center gap-3">
-              <a
-                href={waLink}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="rounded-full bg-[#25D366] px-7 py-3 text-sm font-medium text-white hover:opacity-90"
+              <AskNino
+                prompt={lang === "en" ? "What scholarships or discounts can I get for pilot training?" : "ما المنح أو الخصومات المتاحة لي لدراسة الطيران؟"}
+                fallbackHref={localHref(lang, "/consultation")}
+                className="inline-flex items-center gap-2 rounded-full bg-nino-ink px-7 py-3 text-sm font-medium text-white hover:bg-nino-orange"
               >
-                {t.whatsappCta}
-              </a>
+                {lang === "en" ? "Ask Nino about scholarships" : "اسأل نينو عن المنح"}
+              </AskNino>
               <Link
                 href={localHref(lang, "/apply")}
                 className="rounded-full border border-white/30 px-7 py-3 text-sm font-medium text-white hover:border-white"

@@ -1,8 +1,8 @@
+import { AskNino } from "@/components/advisor/AskNino";
 import Link from "next/link";
-import { CheckCircle2, PlaneTakeoff, MessageCircle, ListChecks, Home, Send } from "lucide-react";
+import { CheckCircle2, PlaneTakeoff, MessageCircle, ListChecks, Home } from "lucide-react";
 import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
-import { WHATSAPP_NUMBER } from "@/lib/constants";
 import { getLang } from "@/lib/i18n/get-lang";
 import { dictionaries } from "@/lib/i18n/dictionaries";
 
@@ -23,10 +23,6 @@ export default async function ThankYouPage({
   const { ref, name } = await searchParams;
   const lang = await getLang();
   const t = dictionaries[lang].thankYou;
-
-  const whatsappText = ref
-    ? t.whatsappWithRef.replace("{ref}", ref)
-    : t.whatsappGeneric;
 
   const NEXT_STEPS = [
     { icon: MessageCircle, title: t.step1Title, text: t.step1Text },
@@ -74,15 +70,13 @@ export default async function ThankYouPage({
               >
                 {t.trackMine}
               </Link>
-              <a
-                href={`https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(whatsappText)}`}
-                target="_blank"
-                rel="noopener noreferrer"
+              <AskNino
+                prompt={lang === "en" ? `I just applied (flight number ${ref}). Build my Pilot Plan.` : `قدّمت للتو (رقم رحلتي ${ref}). جهّز لي خطة الطيار.`}
+                fallbackHref={lang === "en" ? "/en/consultation" : "/consultation"}
                 className="flex items-center justify-center gap-1.5 px-4 py-3.5 text-center text-sm font-medium hover:bg-white/5"
               >
-                <Send size={13} />
-                {t.sendViaWhatsapp}
-              </a>
+                {lang === "en" ? "Get my Pilot Plan" : "جهّز خطتي مع نينو"}
+              </AskNino>
             </div>
           </div>
         )}

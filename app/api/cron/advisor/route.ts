@@ -2,8 +2,8 @@ import { and, eq, inArray, lt } from "drizzle-orm";
 import { db } from "@/db/client";
 import { flightSchools, pilotPlans, referrals, studentDocuments } from "@/db/schema";
 import { sendEmail } from "@/lib/email";
-import { ADMIN_NOTIFICATION_EMAIL, SITE_URL } from "@/lib/constants";
-import { StudentNoticeEmail } from "@/emails/StudentNotice";
+import { ADMIN_NOTIFICATION_EMAIL } from "@/lib/constants";
+import { notifyStudent } from "@/lib/advisor/notify";
 import { SchoolReferralEmail, schoolReferralSubject } from "@/emails/SchoolReferral";
 import { getPlan } from "@/lib/advisor/plans";
 import { readiness, type StudentProfile } from "@/lib/advisor/profile";
@@ -12,7 +12,7 @@ import { cheapestFit } from "@/lib/advisor/matching";
 import type { PassportChecks } from "@/lib/advisor/passport";
 
 // Daily follow-ups (Vercel Cron, see vercel.json):
-//  - Students with a plan but no verified passport: up to 2 nudges (day 1, day 4).
+//  - Students stuck on a step (passport, signature, choosing schools): up to 3 nudges.
 //  - Schools that haven't answered a referral: up to 2 reminders (day 3, day 7).
 
 export const runtime = "nodejs";
@@ -28,47 +28,38 @@ export async function GET(req: Request) {
   let students = 0;
   let schools = 0;
 
-  // ---- Student nudges ----
+  // ---- Student nudges: whichever step they're stuck on ----
+  // Up to 3 nudges per plan, on day 1, 3 and 6 after the plan was made.
   const plans = await db
     .select()
     .from(pilotPlans)
-    .where(and(lt(pilotPlans.remindersSent, 2), lt(pilotPlans.createdAt, new Date(now - DAY).toISOString())))
+    .where(and(lt(pilotPlans.remindersSent, 3), lt(pilotPlans.createdAt, new Date(now - DAY).toISOString())))
     .limit(100);
+  const planIds = plans.map((p) => p.id);
   const verifiedPlanIds = new Set(
-    plans.length
+    planIds.length
       ? (
           await db
             .select({ planId: studentDocuments.planId })
             .from(studentDocuments)
-            .where(and(inArray(studentDocuments.planId, plans.map((p) => p.id)), eq(studentDocuments.status, "verified")))
+            .where(and(inArray(studentDocuments.planId, planIds), eq(studentDocuments.status, "verified")))
         ).map((d) => d.planId)
       : [],
+  );
+  const sentPlanIds = new Set(
+    planIds.length ? (await db.select({ planId: referrals.planId }).from(referrals).where(inArray(referrals.planId, planIds))).map((r) => r.planId) : [],
   );
 
   for (const plan of plans) {
     const profile = plan.profile as StudentProfile;
-    if (!profile.email || profile.passportVerified || verifiedPlanIds.has(plan.id)) continue;
-    const dueAt = new Date(plan.createdAt).getTime() + (plan.remindersSent === 0 ? 1 : 4) * DAY;
+    if (!profile.email || !plan.applicationId || sentPlanIds.has(plan.id)) continue;
+    const dueAt = new Date(plan.createdAt).getTime() + [1, 3, 6][plan.remindersSent] * DAY;
     if (now < dueAt) continue;
-    const ar = plan.lang === "ar";
-    const first = plan.studentName.split(/\s+/)[0];
-    const res = await sendEmail({
-      to: profile.email,
-      subject: ar ? `${first}، خطوة واحدة وتوصل ملفك للمدارس ✈️` : `${first}, one step to reach the schools ✈️`,
-      react: StudentNoticeEmail({
-        lang: ar ? "ar" : "en",
-        title: ar ? `${first}، خطتك تنتظرك` : `${first}, your plan is waiting`,
-        body: ar
-          ? "باقي خطوة واحدة: ارفع صورة جواز سفرك على صفحة خطتك. نتحقق منها خلال دقيقة، ثم نرسل ملفك الموثّق للمدارس التي اخترتها."
-          : "Just one step left: upload your passport photo on your plan page. We verify it in about a minute, then send your verified profile to the schools you choose.",
-        ctaUrl: `${SITE_URL}/plan/${plan.id}`,
-        ctaLabel: ar ? "افتح خطتي" : "Open my plan",
-      }),
-    });
-    if (res.sent) {
-      await db.update(pilotPlans).set({ remindersSent: plan.remindersSent + 1 }).where(eq(pilotPlans.id, plan.id));
-      students++;
-    }
+    const verified = profile.passportVerified || verifiedPlanIds.has(plan.id);
+    const step = !verified ? "reminder_passport" : !plan.studentSignedAt ? "reminder_sign" : "reminder_send";
+    await notifyStudent(plan.id, step);
+    await db.update(pilotPlans).set({ remindersSent: plan.remindersSent + 1 }).where(eq(pilotPlans.id, plan.id));
+    students++;
   }
 
   // ---- School reminders ----

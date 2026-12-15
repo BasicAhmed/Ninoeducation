@@ -9,6 +9,7 @@ import { cheapestFit } from "@/lib/advisor/matching";
 import { sendEmail } from "@/lib/email";
 import { ADMIN_NOTIFICATION_EMAIL, SITE_URL } from "@/lib/constants";
 import { AdvisorAdminAlertEmail } from "@/emails/AdvisorAdminAlert";
+import { notifyStudent } from "@/lib/advisor/notify";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -99,6 +100,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
       }),
     });
   }
+
+  await notifyStudent(id, result.status === "verified" ? "passport_verified" : result.status === "review" ? "passport_review" : "passport_rejected");
 
   return Response.json({
     status: result.status,

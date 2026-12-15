@@ -1,11 +1,12 @@
-import { QuickLead } from "@/components/QuickLead";
+import { AdvisorCTA } from "@/components/advisor/AdvisorCTA";
+import { AskNino } from "@/components/advisor/AskNino";
 import { schoolMetadata, schoolName, schoolShortEn, schoolLongEn } from "@/lib/seo";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
 import { ExternalLink } from "lucide-react";
 import { getSchoolBySlug } from "@/lib/schools";
-import { WHATSAPP_NUMBER, SITE_URL } from "@/lib/constants";
+import { SITE_URL } from "@/lib/constants";
 import { formatUsdRange } from "@/lib/currency";
 import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
@@ -133,14 +134,13 @@ export default async function SchoolProfilePage({
               >
                 {t.applyTo} {name}
               </Link>
-              <a
-                href={`https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(
-                  `${t.whatsappTemplate} ${school.nameAr}`
-                )}`}
-                className="rounded-full border border-nino-ink/20 px-6 py-3 text-sm font-medium text-nino-ink hover:border-nino-ink"
+              <AskNino
+                prompt={en ? `Tell me about ${name}: total cost, duration and whether it fits me.` : `أخبرني عن ${name}: التكلفة الكاملة والمدة وهل تناسبني؟`}
+                fallbackHref={en ? "/en/consultation" : "/consultation"}
+                className="inline-flex items-center gap-2 rounded-full border border-nino-ink/20 px-6 py-3 text-sm font-medium text-nino-ink hover:border-nino-ink"
               >
-                {t.askViaWhatsapp}
-              </a>
+                {en ? `Ask Nino about ${name}` : `اسأل نينو عن ${name}`}
+              </AskNino>
               {school.websiteUrl && (
                 <a
                   href={school.websiteUrl}
@@ -230,7 +230,7 @@ export default async function SchoolProfilePage({
           </aside>
         </div>
         <div className="mx-auto max-w-3xl px-6 pb-16">
-          <QuickLead lang={lang} interest={name} />
+          <AdvisorCTA lang={lang} enabled={Boolean(process.env.ANTHROPIC_API_KEY)} topic={en ? `Is ${name} right for me?` : `هل ${name} مناسبة لي؟`} />
         </div>
       </main>
       <SiteFooter />

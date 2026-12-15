@@ -4,7 +4,6 @@ import { IBM_Plex_Sans_Arabic, Inter } from "next/font/google";
 import "./globals.css";
 import { MobileCTA } from "@/components/MobileCTA";
 import { AdvisorWidget } from "@/components/advisor/AdvisorWidget";
-import { WhatsAppButton } from "@/components/WhatsAppButton";
 import { MotionEffects } from "@/components/motion/MotionEffects";
 import { SITE_URL } from "@/lib/constants";
 import { getLang } from "@/lib/i18n/get-lang";
@@ -55,7 +54,6 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
     >
       <body className="min-h-full flex flex-col bg-nino-cream text-nino-ink pb-16 md:pb-0">
         {children}
-        <WhatsAppButton lang={lang} />
         <MobileCTA lang={lang} advisor={advisorOn} />
         {advisorOn && <AdvisorWidget lang={lang} />}
         <Analytics />

@@ -5,6 +5,7 @@ import { Check, Download, MessageCircle, Phone } from "lucide-react";
 import { db } from "@/db/client";
 import { applications, referrals, studentDocuments } from "@/db/schema";
 import { studentClauses } from "@/lib/advisor/agreement";
+import { planUpdates } from "@/lib/advisor/notify";
 import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
 import { getPlan } from "@/lib/advisor/plans";
@@ -12,7 +13,7 @@ import { referralReady } from "@/lib/advisor/profile";
 import { PassportUpload } from "@/components/advisor/PassportUpload";
 import { SendToSchools } from "@/components/advisor/SendToSchools";
 import { OpenAdvisorButton } from "@/components/advisor/OpenAdvisorButton";
-import { SITE_URL, WHATSAPP_NUMBER } from "@/lib/constants";
+import { SITE_URL } from "@/lib/constants";
 
 export const dynamic = "force-dynamic";
 export const metadata = { robots: { index: false, follow: false }, title: "Pilot Plan — Nino Education" };
@@ -27,6 +28,7 @@ const T = {
     shareText: (n: string, url: string) => `هذه خطة الطيار الخاصة بي من نينو إديوكيشن: المدارس المناسبة، التكلفة الكاملة والجدول الزمني ✈️\n${url}\n— ${n}`,
     call: "احجز مكالمة مجانية",
     journey: "رحلتك",
+    updates: "آخر التحديثات",
     stages: ["الخطة جاهزة", "التسجيل", "توثيق الجواز", "توقيع الاتفاقية", "إرسال للمدارس", "رد المدرسة", "التسجيل في المدرسة"],
     schools: "المدارس المناسبة لك",
     from: "من",
@@ -58,6 +60,7 @@ const T = {
     shareText: (n: string, url: string) => `Here's my Pilot Plan from Nino Education: matched schools, full cost and timeline ✈️\n${url}\n— ${n}`,
     call: "Book a free call",
     journey: "Your journey",
+    updates: "Latest updates",
     stages: ["Plan ready", "Registered", "Passport verified", "Agreement signed", "Sent to schools", "School response", "Enrolled"],
     schools: "Schools that fit you",
     from: "From",
@@ -100,6 +103,7 @@ export default async function PlanPage({ params }: { params: Promise<{ id: strin
       : Promise.resolve([] as { referenceCode: string | null }[]),
   ]);
   const referenceCode = apps[0]?.referenceCode ?? null;
+  const updates = await planUpdates(plan.applicationId).catch(() => []);
   const passportStatus = plan.profile.passportVerified ? "verified" : docs.some((d) => d.status === "review") ? "review" : null;
   const ready = referralReady(plan.profile);
   const missingInfo = ready.missing.filter((m) => m !== "passportVerified");
@@ -158,6 +162,24 @@ export default async function PlanPage({ params }: { params: Promise<{ id: strin
               ))}
             </ol>
           </section>
+
+          {/* Updates: every automatic message the student has received */}
+          {updates.length > 0 && (
+            <section className="rounded-2xl bg-white p-6">
+              <h2 className="font-display text-xl">{t.updates}</h2>
+              <ol className="mt-4 space-y-4 border-s-2 border-nino-orange/30 ps-5">
+                {updates.map((u, i) => (
+                  <li key={i} className="relative">
+                    <span className={`absolute -start-[27px] top-1.5 h-3 w-3 rounded-full ${i === 0 ? "bg-nino-orange" : "bg-nino-line"}`} />
+                    <p className="text-sm leading-relaxed">{u.message}</p>
+                    <p className="mt-0.5 text-xs text-nino-ink/45">
+                      {new Date(u.createdAt).toLocaleString(ar ? "ar-EG" : "en-GB", { dateStyle: "medium", timeStyle: "short" })}
+                    </p>
+                  </li>
+                ))}
+              </ol>
+            </section>
+          )}
 
           {/* Finish profile */}
           {missingInfo.length > 0 && (
@@ -263,14 +285,7 @@ export default async function PlanPage({ params }: { params: Promise<{ id: strin
           <section className="rounded-2xl bg-nino-ink p-6 text-white">
             <h2 className="font-display text-xl">{t.parents}</h2>
             <p className="mt-2 text-white/75">{t.parentsText}</p>
-            <a
-              href={`https://wa.me/${WHATSAPP_NUMBER}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="mt-4 inline-flex items-center gap-2 rounded-full bg-[#25D366] px-5 py-2.5 text-sm font-medium"
-            >
-              <MessageCircle size={16} /> WhatsApp
-            </a>
+            <OpenAdvisorButton label={ar ? "اسأل نينو أي سؤال" : "Ask Nino anything"} sessionId={plan.sessionId} />
           </section>
         </div>
       </main>

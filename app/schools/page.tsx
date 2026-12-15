@@ -1,4 +1,4 @@
-import { QuickLead } from "@/components/QuickLead";
+import { AdvisorCTA } from "@/components/advisor/AdvisorCTA";
 import { pageMetadata } from "@/lib/seo";
 import { SITE_URL } from "@/lib/constants";
 import { getPublishedSchools, PROVINCES } from "@/lib/schools";
@@ -179,7 +179,7 @@ export default async function SchoolsPage({
           </form>
 
           <div className="mt-16">
-            <QuickLead lang={lang} interest="schools list" />
+            <AdvisorCTA lang={lang} enabled={Boolean(process.env.ANTHROPIC_API_KEY)} topic={lang === "en" ? "Which of these schools fits my budget?" : "أي هذه المدارس تناسب ميزانيتي؟"} />
           </div>
         </div>
       </main>

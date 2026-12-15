@@ -9,6 +9,7 @@ import { AdvisorAdminAlertEmail } from "@/emails/AdvisorAdminAlert";
 import { PilotPlanWelcomeEmail, pilotPlanWelcomeSubject } from "@/emails/PilotPlanWelcome";
 import { renderPlanPdf } from "@/lib/pdf/PilotPlanPdf";
 import { getPlan } from "./plans";
+import { getPublishedSchools } from "@/lib/schools";
 import type { StudentProfile } from "./profile";
 
 // Turns an advisor conversation into a normal application, so AI leads
@@ -137,6 +138,46 @@ export async function syncApplication(opts: {
   }
 }
 
+const LABELS = {
+  ar: { name: "الاسم", country: "البلد", age: "العمر", goal: "الهدف", budget: "الميزانية", funding: "التمويل", english: "الإنجليزية", start: "البدء", city: "المدينة المفضلة" },
+  en: { name: "Name", country: "Country", age: "Age", goal: "Goal", budget: "Budget", funding: "Funding", english: "English", start: "Start", city: "Preferred area" },
+};
+const GOAL_TXT = { PPL: "PPL", CPL: "CPL", CPL_IR: "CPL + IR", ATPL_INTEGRATED: "ATPL", undecided: "—" } as const;
+
+function detailsFor(p: StudentProfile, lang: "ar" | "en", countryName: string | null): [string, string][] {
+  const l = LABELS[lang];
+  const rows: [string, string | undefined][] = [
+    [l.name, p.name],
+    [l.country, countryName ?? undefined],
+    [l.age, p.age ? String(p.age) : undefined],
+    [l.goal, p.licenceGoal ? GOAL_TXT[p.licenceGoal] : undefined],
+    [l.budget, p.budgetUsd ? `$${p.budgetUsd.toLocaleString("en-US")}` : undefined],
+    [l.funding, p.funding ? (lang === "ar" ? { self: "ذاتي", family: "العائلة", sponsor: "جهة راعية", loan: "قرض", unsure: "غير محدد" } : { self: "Self", family: "Family", sponsor: "Sponsor", loan: "Loan", unsure: "Not sure" })[p.funding] : undefined],
+    [l.english, p.english ? (lang === "ar" ? { basic: "مبتدئ", good: "جيد", fluent: "ممتاز" } : { basic: "Basic", good: "Good", fluent: "Fluent" })[p.english] : undefined],
+    [l.start, p.startMonths !== undefined ? (lang === "ar" ? `خلال ${p.startMonths} شهر` : `within ${p.startMonths} months`) : undefined],
+    [l.city, p.cityPref],
+  ];
+  return rows.filter((r): r is [string, string] => Boolean(r[1]));
+}
+
+/** Live price list from the database: plan schools first, then the cheapest others. */
+async function priceList(lang: "ar" | "en", planSlugs: string[]) {
+  const all = await getPublishedSchools();
+  const rows = all
+    .map((s) => ({
+      slug: s.slug,
+      name: lang === "ar" ? s.nameAr : s.nameEn || s.nameAr,
+      city: s.city,
+      range: `$${s.priceMinUsd.toLocaleString("en-US")} – $${s.priceMaxUsd.toLocaleString("en-US")}`,
+      months: `${s.durationMonthsMin}-${s.durationMonthsMax}`,
+      min: s.priceMinUsd,
+      matched: planSlugs.includes(s.slug),
+    }))
+    .sort((a, b) => Number(b.matched) - Number(a.matched) || a.min - b.min)
+    .slice(0, 12);
+  return rows.map(({ name, city, range, months, matched }) => ({ name, city, range, months, matched }));
+}
+
 /** Sends the welcome email with the PDF attached, once per plan. */
 export async function sendPlanWelcome(planId: string, referenceCode: string | null) {
   const plan = await getPlan(planId);
@@ -152,11 +193,31 @@ export async function sendPlanWelcome(planId: string, referenceCode: string | nu
   const res = await sendEmail({
     to: plan.profile.email,
     subject: pilotPlanWelcomeSubject(plan.lang, plan.studentName),
-    react: PilotPlanWelcomeEmail({ lang: plan.lang, name: plan.studentName, planId, referenceCode }),
+    react: PilotPlanWelcomeEmail({
+      lang: plan.lang,
+      name: plan.studentName,
+      planId,
+      referenceCode,
+      details: detailsFor(plan.profile, plan.lang, plan.countryName),
+      prices: await priceList(plan.lang, plan.schools.map((s) => s.slug)).catch(() => []),
+    }),
     attachments: pdf ? [{ filename: `Nino-Pilot-Plan-${plan.studentName.replace(/[^\p{L}\p{N}]+/gu, "-")}.pdf`, content: pdf }] : undefined,
   });
   if (res.sent) {
     await db.update(pilotPlans).set({ welcomeSentAt: new Date().toISOString() }).where(eq(pilotPlans.id, planId));
+  }
+  // First entry in the student's updates feed.
+  if (plan.applicationId) {
+    const ar = plan.lang === "ar";
+    await db.insert(applicationEvents).values({
+      id: randomUUID(),
+      applicationId: plan.applicationId,
+      type: "notice:registered",
+      message: ar
+        ? `تم تسجيلك${referenceCode ? ` — رقم رحلتك ${referenceCode}` : ""}. أرسلنا خطتك وقائمة الأسعار المحدّثة إلى إيميلك. الخطوة التالية: ارفع جواز سفرك.`
+        : `You're registered${referenceCode ? ` — flight number ${referenceCode}` : ""}. We emailed your plan and the latest price list. Next: upload your passport.`,
+      createdAt: new Date().toISOString(),
+    });
   }
   return res.sent;
 }

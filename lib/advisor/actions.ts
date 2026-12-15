@@ -10,8 +10,8 @@ import { requireAdmin } from "@/lib/admin-auth";
 import { sendEmail } from "@/lib/email";
 import { ADMIN_NOTIFICATION_EMAIL, SITE_URL } from "@/lib/constants";
 import { AdvisorAdminAlertEmail } from "@/emails/AdvisorAdminAlert";
-import { StudentNoticeEmail } from "@/emails/StudentNotice";
-import { sendReferrals, type SendResult } from "./referrals";
+import { notifyStudent } from "./notify";
+import { sendReferrals } from "./referrals";
 import { agreementHash, recordFromReferral, studentRecord, validSignature } from "./agreement";
 import { renderAgreementPdf, renderStudentAgreementPdf } from "@/lib/pdf/AgreementPdf";
 import { storageAdmin, PASSPORT_BUCKET } from "./passport";
@@ -63,30 +63,15 @@ export async function signStudentAgreement(
     });
   }
 
-  const profile = plan.profile as StudentProfile;
+  let pdf: Buffer | undefined;
   try {
-    const pdf = await renderStudentAgreementPdf(record, hash, form.signature!);
-    const ar = record.lang === "ar";
-    if (profile.email) {
-      await sendEmail({
-        to: profile.email,
-        cc: ADMIN_NOTIFICATION_EMAIL,
-        subject: ar ? `نسختك الموقّعة: اتفاقية تمثيل الطالب — ${record.referenceCode}` : `Your signed copy: Student Representation Agreement — ${record.referenceCode}`,
-        react: StudentNoticeEmail({
-          lang: record.lang,
-          title: ar ? "تم التوقيع ✍️" : "Signed ✍️",
-          body: ar
-            ? "مرفقة نسختك الموقّعة من اتفاقية التمثيل مع نينو. الخطوة التالية: اختر المدارس وأرسل ملفك الموثّق من صفحة خطتك."
-            : "Your signed copy of the representation agreement with Nino is attached. Next: choose your schools and send your verified profile from your plan page.",
-          ctaUrl: `${SITE_URL}/plan/${planId}`,
-          ctaLabel: ar ? "افتح خطتي" : "Open my plan",
-        }),
-        attachments: [{ filename: `Nino-Student-Agreement-${record.referenceCode}.pdf`, content: pdf }],
-      });
-    }
+    pdf = await renderStudentAgreementPdf(record, hash, form.signature!);
   } catch (err) {
-    console.error("[agreement] student PDF/email failed:", err);
+    console.error("[agreement] student PDF failed:", err);
   }
+  await notifyStudent(planId, "agreement_signed", {
+    attachments: pdf ? [{ filename: `Nino-Student-Agreement-${record.referenceCode}.pdf`, content: pdf }] : undefined,
+  });
 
   revalidatePath(`/plan/${planId}`);
   return { ok: true };
@@ -197,28 +182,12 @@ export async function respondToReferral(
     }),
   });
 
-  // Tell the student good news straight away.
-  if (action === "accept") {
-    const [plan] = await db.select().from(pilotPlans).where(eq(pilotPlans.id, ref.planId));
-    const profile = (plan?.profile ?? {}) as StudentProfile;
-    if (plan && profile.email) {
-      const ar = plan.lang !== "en";
-      const name = ar ? school?.nameAr : school?.nameEn || school?.nameAr;
-      await sendEmail({
-        to: profile.email,
-        subject: ar ? `🎉 ${name} مهتمة بملفك` : `🎉 ${name} is interested in you`,
-        react: StudentNoticeEmail({
-          lang: ar ? "ar" : "en",
-          title: ar ? `${name} مهتمة بملفك!` : `${name} is interested!`,
-          body: ar
-            ? "راجعت المدرسة ملفك الموثّق وطلبت التواصل معك. سيتواصل معك فريق نينو خلال 24 ساعة لترتيب الخطوات التالية: القبول، الرسوم، والتأشيرة."
-            : "The school reviewed your verified profile and asked to get in touch. Nino's team will contact you within 24 hours to arrange the next steps: admission, fees and visa.",
-          ctaUrl: `${SITE_URL}/plan/${plan.id}`,
-          ctaLabel: ar ? "افتح خطتي" : "Open my plan",
-        }),
-      });
-    }
-  }
+  // Keep the student in the loop on every school response.
+  const schoolLabel = (lang: string) => (lang === "en" ? school?.nameEn || school?.nameAr : school?.nameAr) ?? "";
+  const [planRow] = await db.select({ lang: pilotPlans.lang }).from(pilotPlans).where(eq(pilotPlans.id, ref.planId));
+  await notifyStudent(ref.planId, action === "accept" ? "school_interested" : action === "needs_info" ? "school_needs_info" : "school_declined", {
+    school: schoolLabel(planRow?.lang ?? "ar"),
+  });
 
   revalidatePath(`/r/${token}`);
   return { ok: true };
@@ -243,6 +212,11 @@ export async function updateReferralAction(formData: FormData) {
       updatedAt: new Date().toISOString(),
     })
     .where(eq(referrals.id, id));
+  if (status === "enrolled" && ref.status !== "enrolled") {
+    const [school] = await db.select().from(flightSchools).where(eq(flightSchools.id, ref.schoolId));
+    const [planRow] = await db.select({ lang: pilotPlans.lang }).from(pilotPlans).where(eq(pilotPlans.id, ref.planId));
+    await notifyStudent(ref.planId, "enrolled", { school: (planRow?.lang === "en" ? school?.nameEn : school?.nameAr) ?? "" });
+  }
   if (status === "enrolled" && ref.applicationId) {
     await db.update(applications).set({ status: "enrolled", flightSchoolId: ref.schoolId, updatedAt: new Date().toISOString() }).where(eq(applications.id, ref.applicationId));
   }
@@ -271,6 +245,7 @@ export async function approvePassportAction(docId: string) {
     const profile = { ...(plan.profile as StudentProfile), passportVerified: true };
     await db.update(pilotPlans).set({ profile, updatedAt: now }).where(eq(pilotPlans.id, plan.id));
     if (plan.sessionId) await db.update(advisorSessions).set({ profile, updatedAt: now }).where(eq(advisorSessions.id, plan.sessionId));
+    await notifyStudent(plan.id, "passport_verified");
   }
   revalidatePath("/admin/advisor");
 }

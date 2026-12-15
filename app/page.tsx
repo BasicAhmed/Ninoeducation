@@ -1,4 +1,5 @@
-import { QuickLead } from "@/components/QuickLead";
+import { AdvisorCTA } from "@/components/advisor/AdvisorCTA";
+import { AskNino } from "@/components/advisor/AskNino";
 import { localHref } from "@/lib/i18n/href";
 import Link from "next/link";
 import Image from "next/image";
@@ -73,6 +74,7 @@ function SectionHeading({
 }
 
 export default async function Home() {
+  const advisorOn = Boolean(process.env.ANTHROPIC_API_KEY);
   const lang = await getLang();
   const dict = dictionaries[lang];
   const t = dict.hero;
@@ -389,7 +391,7 @@ export default async function Home() {
         {/* Quick lead capture, right after the reasons to trust us. */}
         <section className="bg-nino-cream px-5 pb-24 sm:px-6">
           <div className="mx-auto max-w-3xl">
-            <QuickLead lang={lang} tone="dark" interest="homepage" />
+            <AdvisorCTA lang={lang} enabled={advisorOn} tone="dark" />
           </div>
         </section>
 
@@ -575,14 +577,12 @@ export default async function Home() {
                 >
                   {dict.finalCta.ctaQuiz}
                 </Link>
-                <a
-                  href={`https://wa.me/${WHATSAPP_NUMBER}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="rounded-full border border-white/55 px-6 py-3.5 text-sm font-semibold transition hover:bg-white/10 active:scale-95"
+                <AskNino
+                  fallbackHref={localHref(lang, "/consultation")}
+                  className="inline-flex items-center gap-2 rounded-full border border-white/55 px-6 py-3.5 text-sm font-semibold transition hover:bg-white/10 active:scale-95"
                 >
-                  {dict.finalCta.ctaWhatsapp}
-                </a>
+                  {lang === "en" ? "Ask Nino AI" : "اسأل نينو"}
+                </AskNino>
               </div>
               <p className="mt-7 text-sm text-white/85">
                 {h.communityLine}{" "}

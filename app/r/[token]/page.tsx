@@ -6,6 +6,7 @@ import { getPlan } from "@/lib/advisor/plans";
 import { readiness } from "@/lib/advisor/profile";
 import { referralFacts } from "@/lib/advisor/referrals";
 import { cheapestFit } from "@/lib/advisor/matching";
+import { notifyStudent } from "@/lib/advisor/notify";
 import type { PassportChecks } from "@/lib/advisor/passport";
 import { ReferralResponse } from "@/components/advisor/ReferralResponse";
 import { agreementClauses } from "@/lib/advisor/agreement";
@@ -33,6 +34,7 @@ export default async function ReferralPage({ params }: { params: Promise<{ token
   const [school] = await db.select().from(flightSchools).where(eq(flightSchools.id, ref.schoolId));
   const plan = await getPlan(ref.planId);
   if (!plan || !school) notFound();
+  if (!ref.viewedAt) await notifyStudent(ref.planId, "school_viewed", { school: plan.lang === "ar" ? school.nameAr : school.nameEn || school.nameAr });
   const [doc] = await db.select().from(studentDocuments).where(eq(studentDocuments.planId, ref.planId)).limit(1);
   const facts = referralFacts(plan.profile, ref.referenceCode ?? "", readiness(plan.profile, await cheapestFit(plan.profile)).score, (doc?.checks as PassportChecks) ?? null, plan.studentSignedAt);
 

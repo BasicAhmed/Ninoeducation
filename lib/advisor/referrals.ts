@@ -8,6 +8,7 @@ import { COUNTRIES } from "@/lib/countries";
 import { SchoolReferralEmail, schoolReferralSubject, type ReferralFacts } from "@/emails/SchoolReferral";
 import { AdvisorAdminAlertEmail } from "@/emails/AdvisorAdminAlert";
 import { computeCommission } from "./commission";
+import { notifyStudent } from "./notify";
 import { cheapestFit } from "./matching";
 import { getPlan, newToken } from "./plans";
 import { readiness, referralReady, type StudentProfile } from "./profile";
@@ -151,6 +152,11 @@ export async function sendReferrals(planId: string, slugs: string[]): Promise<{ 
     }
   }
 
+  const delivered = results.filter((r) => r.status === "sent" || r.status === "no_email").map((r) => r.slug);
+  if (delivered.length) {
+    const names = plan.schools.filter((s) => delivered.includes(s.slug)).map((s) => (plan.lang === "ar" ? s.nameAr : s.name));
+    await notifyStudent(planId, "sent_to_schools", { schools: names.join(plan.lang === "ar" ? "، " : ", ") });
+  }
   if (results.some((r) => r.status === "sent" || r.status === "no_email") && plan.sessionId) {
     await db.update(advisorSessions).set({ tier: "hot", updatedAt: now }).where(eq(advisorSessions.id, plan.sessionId));
   }

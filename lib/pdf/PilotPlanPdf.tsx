@@ -1,6 +1,6 @@
 import path from "path";
 import { Document, Font, Image, Page, StyleSheet, Text, View, renderToBuffer } from "@react-pdf/renderer";
-import { SITE_URL, WHATSAPP_NUMBER } from "@/lib/constants";
+import { WHATSAPP_NUMBER } from "@/lib/constants";
 import type { PlanView } from "@/lib/advisor/plans";
 
 // The branded Pilot Plan PDF. Rendered on the server, attached to the

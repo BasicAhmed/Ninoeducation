@@ -1,4 +1,4 @@
-import { QuickLead } from "@/components/QuickLead";
+import { AdvisorCTA } from "@/components/advisor/AdvisorCTA";
 import Link from "next/link";
 import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
@@ -121,7 +121,7 @@ export function GuideArticle({
           {/* Short lead form: most readers are still researching and won't
               start a 7-step application, but will leave a WhatsApp number. */}
           <div className="mt-14">
-            <QuickLead lang={lang} interest={title} />
+            <AdvisorCTA lang={lang} enabled={Boolean(process.env.ANTHROPIC_API_KEY)} />
           </div>
 
           {/* FAQ */}
