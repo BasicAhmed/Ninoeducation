@@ -105,12 +105,19 @@ function normalise(s: string) {
     .filter((w) => w.length > 1);
 }
 
-/** True if any real word of the student's typed (Latin) name appears in the passport name. */
-function namesOverlap(typed: string, passport: string) {
+/**
+ * Does the typed (Latin) name match the passport? A single typed name
+ * must be the holder's first given name; two or more typed names need at
+ * least two of them on the passport. null = typed in Arabic, so the
+ * model's transliteration judgement decides.
+ */
+export function namesOverlap(typed: string, surname: string, givenNames: string) {
   const a = normalise(typed);
-  if (!a.length) return null; // typed in Arabic: can't compare letters, a human will
-  const b = new Set(normalise(passport));
-  return a.some((w) => b.has(w));
+  if (!a.length) return null;
+  const given = normalise(givenNames);
+  const all = new Set([...normalise(surname), ...given]);
+  if (a.length === 1) return a[0] === given[0] || (!given.length && all.has(a[0]));
+  return a.filter((w) => all.has(w)).length >= 2;
 }
 
 // ---------------- Vision ----------------
@@ -188,7 +195,7 @@ Transcribe the machine-readable lines exactly; do not correct or guess character
     // Letter-for-letter check when the applicant typed a Latin name,
     // otherwise the model's judgement (Arabic ↔ Latin transliteration).
     nameMatches: (() => {
-      const latin = mrz ? namesOverlap(studentName, `${mrz.surname} ${mrz.givenNames}`) : null;
+      const latin = mrz ? namesOverlap(studentName, mrz.surname, mrz.givenNames) : null;
       if (latin === true || r.name_matches_applicant === "yes") return true;
       if (latin === false || r.name_matches_applicant === "no") return false;
       return null;

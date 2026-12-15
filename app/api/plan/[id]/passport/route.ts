@@ -1,7 +1,7 @@
 import { randomUUID } from "crypto";
 import { eq, sql } from "drizzle-orm";
 import { db } from "@/db/client";
-import { advisorSessions, pilotPlans, studentDocuments } from "@/db/schema";
+import { advisorSessions, applications, pilotPlans, studentDocuments } from "@/db/schema";
 import { getPlan } from "@/lib/advisor/plans";
 import { verifyPassport, storageAdmin, PASSPORT_BUCKET } from "@/lib/advisor/passport";
 import { readiness } from "@/lib/advisor/profile";
@@ -72,8 +72,17 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   });
 
   if (result.status === "verified") {
-    const profile = { ...plan.profile, passportVerified: true };
-    await db.update(pilotPlans).set({ profile, updatedAt: now }).where(eq(pilotPlans.id, id));
+    // From now on use the legal name exactly as on the passport, so
+    // schools, agreements and the visa paperwork all match it.
+    const legal = result.checks.nameOnPassport
+      ? result.checks.nameOnPassport.toLowerCase().replace(/\b\p{L}/gu, (c) => c.toUpperCase()).trim()
+      : null;
+    const profile = { ...plan.profile, passportVerified: true, ...(legal ? { name: legal } : {}) };
+    await db
+      .update(pilotPlans)
+      .set({ profile, ...(legal ? { studentName: legal } : {}), updatedAt: now })
+      .where(eq(pilotPlans.id, id));
+    if (legal && plan.applicationId) await db.update(applications).set({ fullName: legal, updatedAt: now }).where(eq(applications.id, plan.applicationId));
     if (plan.sessionId) {
       const r = readiness(profile, await cheapestFit(profile));
       await db
