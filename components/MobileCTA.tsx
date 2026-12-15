@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation";
 import Link from "next/link";
 import { dictionaries, type Lang } from "@/lib/i18n/dictionaries";
 
-export function MobileCTA({ lang }: { lang: Lang }) {
+export function MobileCTA({ lang, advisor = false }: { lang: Lang; advisor?: boolean }) {
   const pathname = usePathname();
   const [visible, setVisible] = useState(false);
   const t = dictionaries[lang].sticky;
@@ -20,7 +20,7 @@ export function MobileCTA({ lang }: { lang: Lang }) {
 
   // /admin has its own nav; /apply has its own step-navigation bar —
   // showing this generic bar on top of either would just clash.
-  if (pathname?.startsWith("/admin") || pathname?.startsWith("/apply")) return null;
+  if (pathname?.startsWith("/admin") || pathname?.startsWith("/apply") || pathname?.startsWith("/r/")) return null;
 
   return (
     <div
@@ -29,12 +29,22 @@ export function MobileCTA({ lang }: { lang: Lang }) {
       }`}
       style={{ paddingBottom: "max(0.75rem, env(safe-area-inset-bottom))" }}
     >
-      <Link
-        href={localHref(lang, "/quiz")}
-        className="flex-1 rounded-full border border-white/25 px-4 py-2.5 text-center text-sm font-medium text-white"
-      >
-        {t.quiz}
-      </Link>
+      {advisor ? (
+        <button
+          type="button"
+          onClick={() => window.dispatchEvent(new Event("nino:open-advisor"))}
+          className="flex-1 rounded-full border border-white/25 px-4 py-2.5 text-center text-sm font-medium text-white"
+        >
+          {lang === "ar" ? "اسأل نينو ✨" : "Ask Nino ✨"}
+        </button>
+      ) : (
+        <Link
+          href={localHref(lang, "/quiz")}
+          className="flex-1 rounded-full border border-white/25 px-4 py-2.5 text-center text-sm font-medium text-white"
+        >
+          {t.quiz}
+        </Link>
+      )}
       <Link
         href={localHref(lang, "/apply")}
         className="flex-[1.4] rounded-full bg-gradient-to-r from-nino-orange to-[#ff7a3d] px-4 py-2.5 text-center text-sm font-medium text-white shadow-lg shadow-black/30"

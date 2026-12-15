@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { IBM_Plex_Sans_Arabic, Inter } from "next/font/google";
 import "./globals.css";
 import { MobileCTA } from "@/components/MobileCTA";
+import { AdvisorWidget } from "@/components/advisor/AdvisorWidget";
 import { WhatsAppButton } from "@/components/WhatsAppButton";
 import { MotionEffects } from "@/components/motion/MotionEffects";
 import { SITE_URL } from "@/lib/constants";
@@ -44,6 +45,8 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function RootLayout({ children }: LayoutProps<"/">) {
   const lang = await getLang();
+  // The AI advisor only appears once its API key is configured.
+  const advisorOn = Boolean(process.env.ANTHROPIC_API_KEY);
   return (
     <html
       lang={lang}
@@ -53,7 +56,8 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
       <body className="min-h-full flex flex-col bg-nino-cream text-nino-ink pb-16 md:pb-0">
         {children}
         <WhatsAppButton lang={lang} />
-        <MobileCTA lang={lang} />
+        <MobileCTA lang={lang} advisor={advisorOn} />
+        {advisorOn && <AdvisorWidget lang={lang} />}
         <Analytics />
         <MotionEffects />
       </body>

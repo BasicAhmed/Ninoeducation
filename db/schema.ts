@@ -1,4 +1,4 @@
-import { pgTable, text, integer, real, boolean } from "drizzle-orm/pg-core";
+import { pgTable, text, integer, real, boolean, jsonb } from "drizzle-orm/pg-core";
 
 export const flightSchools = pgTable("flight_schools", {
   id: text("id").primaryKey(),
@@ -28,6 +28,7 @@ export const flightSchools = pgTable("flight_schools", {
   lastPricingUpdate: text("last_pricing_update").notNull(),
   nextIntakeDate: text("next_intake_date"), // optional — only shown if the school confirms a real date
   seatsAvailable: integer("seats_available"), // optional — only shown if the school confirms a real count
+  contactEmail: text("contact_email"), // admissions inbox that receives Nino referrals; referrals are skipped for schools without one
   createdAt: text("created_at").notNull(),
   updatedAt: text("updated_at").notNull(),
 });
@@ -243,6 +244,90 @@ export const socialPosts = pgTable("social_posts", {
   likes: integer("likes"),
   displayOrder: integer("display_order").notNull().default(0),
   status: text("status").notNull().default("draft"), // draft | published
+  createdAt: text("created_at").notNull(),
+  updatedAt: text("updated_at").notNull(),
+});
+
+// ---------------------------------------------------------------
+// Nino AI enrolment system
+// ---------------------------------------------------------------
+
+// One chat with the AI advisor. `messages` is the raw conversation in
+// the Claude API's format (so it can be replayed to the model as-is);
+// `profile` is what the advisor has learned about the student so far,
+// and `score` is the readiness score computed from it.
+export const advisorSessions = pgTable("advisor_sessions", {
+  id: text("id").primaryKey(),
+  lang: text("lang").notNull().default("ar"),
+  messages: jsonb("messages").notNull().default([]),
+  profile: jsonb("profile").notNull().default({}),
+  score: integer("score").notNull().default(0),
+  tier: text("tier").notNull().default("cold"), // hot | warm | cold
+  messageCount: integer("message_count").notNull().default(0),
+  applicationId: text("application_id"),
+  planId: text("plan_id"),
+  ipHash: text("ip_hash"),
+  sourcePage: text("source_page"),
+  createdAt: text("created_at").notNull(),
+  updatedAt: text("updated_at").notNull(),
+});
+
+// The personalised Pilot Plan the advisor builds. `id` is a long random
+// token: the plan link is the student's (and their parents') access to
+// it, so it must not be guessable.
+export const pilotPlans = pgTable("pilot_plans", {
+  id: text("id").primaryKey(),
+  sessionId: text("session_id"),
+  applicationId: text("application_id"),
+  lang: text("lang").notNull().default("ar"),
+  studentName: text("student_name").notNull(),
+  profile: jsonb("profile").notNull().default({}),
+  schools: jsonb("schools").notNull().default([]), // [{ slug, reason }]
+  summary: text("summary"),
+  nextSteps: jsonb("next_steps").notNull().default([]),
+  welcomeSentAt: text("welcome_sent_at"),
+  remindersSent: integer("reminders_sent").notNull().default(0),
+  createdAt: text("created_at").notNull(),
+  updatedAt: text("updated_at").notNull(),
+});
+
+// Uploaded identity documents. The image itself lives in the private
+// "passports" storage bucket; only the checks and the few fields
+// needed for matching are kept here.
+export const studentDocuments = pgTable("student_documents", {
+  id: text("id").primaryKey(),
+  planId: text("plan_id").notNull(),
+  applicationId: text("application_id"),
+  type: text("type").notNull().default("passport"),
+  storagePath: text("storage_path").notNull(),
+  status: text("status").notNull(), // verified | review | rejected
+  checks: jsonb("checks").notNull().default({}),
+  createdAt: text("created_at").notNull(),
+});
+
+// A student profile sent to a school. `token` is the school's private
+// link to respond. Contact details stay hidden until the school
+// accepts the commission terms on that page, and the acceptance is
+// recorded with a timestamp, IP and name as evidence of the referral.
+export const referrals = pgTable("referrals", {
+  id: text("id").primaryKey(),
+  token: text("token").notNull().unique(),
+  planId: text("plan_id").notNull(),
+  applicationId: text("application_id"),
+  schoolId: text("school_id").notNull(),
+  referenceCode: text("reference_code"),
+  commissionPct: real("commission_pct").notNull(),
+  commissionBreakdown: jsonb("commission_breakdown").notNull().default([]),
+  status: text("status").notNull().default("sent"), // sent | viewed | interested | needs_info | declined | enrolled | paid | invoiced
+  schoolNote: text("school_note"),
+  termsAcceptedAt: text("terms_accepted_at"),
+  termsAcceptedBy: text("terms_accepted_by"),
+  termsAcceptedIp: text("terms_accepted_ip"),
+  viewedAt: text("viewed_at"),
+  firstTuitionUsd: integer("first_tuition_usd"),
+  commissionUsd: integer("commission_usd"),
+  remindersSent: integer("reminders_sent").notNull().default(0),
+  sentAt: text("sent_at").notNull(),
   createdAt: text("created_at").notNull(),
   updatedAt: text("updated_at").notNull(),
 });

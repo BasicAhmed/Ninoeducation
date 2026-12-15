@@ -33,6 +33,14 @@ const oldWordPress = [
 ];
 
 const nextConfig: NextConfig = {
+  // The Pilot Plan PDF reads its fonts and logo from disk at runtime;
+  // make sure Vercel ships them with every function that renders it.
+  outputFileTracingIncludes: {
+    "/*": ["./lib/pdf/fonts/**", "./lib/pdf/assets/**"],
+    "/**/*": ["./lib/pdf/fonts/**", "./lib/pdf/assets/**"],
+  },
+  // react-pdf ships native-ish ESM that shouldn't be bundled.
+  serverExternalPackages: ["@react-pdf/renderer"],
   async redirects() {
     return oldWordPress.map((r) => ({ ...r, permanent: true }));
   },

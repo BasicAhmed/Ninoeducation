@@ -9,7 +9,8 @@ import { dictionaries, type Lang } from "@/lib/i18n/dictionaries";
 export function WhatsAppButton({ lang }: { lang: Lang }) {
   const pathname = usePathname();
   const t = dictionaries[lang].sticky;
-  if (pathname?.startsWith("/admin")) return null;
+  // Hidden on admin and on schools' referral pages (/r/…).
+  if (pathname?.startsWith("/admin") || pathname?.startsWith("/r/")) return null;
 
   return (
     <a

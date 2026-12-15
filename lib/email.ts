@@ -17,10 +17,16 @@ export async function sendEmail({
   to,
   subject,
   react,
+  cc,
+  replyTo,
+  attachments,
 }: {
   to: string;
   subject: string;
   react: ReactElement;
+  cc?: string | string[];
+  replyTo?: string;
+  attachments?: { filename: string; content: Buffer }[];
 }): Promise<{ sent: boolean; error?: string }> {
   const client = getClient();
 
@@ -44,6 +50,9 @@ export async function sendEmail({
       to,
       subject,
       react,
+      ...(cc ? { cc } : {}),
+      ...(replyTo ? { replyTo } : {}),
+      ...(attachments?.length ? { attachments } : {}),
     });
     if (result.error) {
       console.error(`[email] Resend rejected "${subject}" to ${to}:`, result.error);

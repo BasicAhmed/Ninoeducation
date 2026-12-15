@@ -1,0 +1,171 @@
+import Anthropic from "@anthropic-ai/sdk";
+import { createHash, randomUUID } from "crypto";
+import { and, eq, gte, sql } from "drizzle-orm";
+import { db } from "@/db/client";
+import { advisorSessions } from "@/db/schema";
+import { systemPrompt } from "@/lib/advisor/prompt";
+import { readiness, type StudentProfile } from "@/lib/advisor/profile";
+import { cheapestFit } from "@/lib/advisor/matching";
+import { TOOLS, runTool, type SessionState } from "@/lib/advisor/tools";
+
+// Streams the AI advisor's reply as newline-delimited JSON events:
+//   {"t":"session","id"}  {"t":"text","d"}  {"t":"plan","url"}
+//   {"t":"registered","ref"}  {"t":"error","code"}  {"t":"done"}
+
+export const runtime = "nodejs";
+export const maxDuration = 60;
+
+const MODEL = process.env.ADVISOR_MODEL || "claude-sonnet-5-5";
+const MAX_MESSAGES_PER_SESSION = 40;
+const MAX_SESSIONS_PER_IP_PER_DAY = 12;
+const MAX_TOOL_ROUNDS = 6;
+
+type Msg = Anthropic.MessageParam;
+
+/** Keep the conversation bounded without splitting a tool call from its result. */
+function trimHistory(messages: Msg[], keep = 36): Msg[] {
+  if (messages.length <= keep) return messages;
+  let start = messages.length - keep;
+  while (start < messages.length) {
+    const m = messages[start];
+    if (m.role === "user" && typeof m.content === "string") break;
+    start++;
+  }
+  return messages.slice(start);
+}
+
+export async function POST(req: Request) {
+  if (!process.env.ANTHROPIC_API_KEY) return Response.json({ error: "not_configured" }, { status: 503 });
+
+  let body: { sessionId?: string; message?: string; lang?: string; page?: string };
+  try {
+    body = await req.json();
+  } catch {
+    return Response.json({ error: "bad_request" }, { status: 400 });
+  }
+  const text = String(body.message ?? "").trim().slice(0, 1500);
+  if (!text) return Response.json({ error: "empty" }, { status: 400 });
+  const lang: "ar" | "en" = body.lang === "en" ? "en" : "ar";
+
+  const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+  const ipHash = createHash("sha256").update(`${ip}:${process.env.SESSION_SECRET ?? "nino"}`).digest("hex").slice(0, 32);
+  const now = new Date().toISOString();
+
+  // Load or start the session.
+  let row = body.sessionId
+    ? (await db.select().from(advisorSessions).where(eq(advisorSessions.id, body.sessionId)).limit(1))[0]
+    : undefined;
+
+  if (!row) {
+    const since = new Date(Date.now() - 86_400_000).toISOString();
+    const [{ n }] = await db
+      .select({ n: sql<number>`count(*)::int` })
+      .from(advisorSessions)
+      .where(and(eq(advisorSessions.ipHash, ipHash), gte(advisorSessions.createdAt, since)));
+    if (n >= MAX_SESSIONS_PER_IP_PER_DAY) return Response.json({ error: "rate_limited" }, { status: 429 });
+    const id = randomUUID();
+    await db.insert(advisorSessions).values({
+      id,
+      lang,
+      ipHash,
+      sourcePage: String(body.page ?? "").slice(0, 200),
+      createdAt: now,
+      updatedAt: now,
+    });
+    row = (await db.select().from(advisorSessions).where(eq(advisorSessions.id, id)).limit(1))[0];
+  }
+  if (row.messageCount >= MAX_MESSAGES_PER_SESSION) return Response.json({ error: "session_full" }, { status: 429 });
+
+  const state: SessionState = {
+    id: row.id,
+    lang,
+    profile: (row.profile as StudentProfile) ?? {},
+    applicationId: row.applicationId,
+    planId: row.planId,
+    score: row.score,
+    tier: row.tier,
+  };
+  let messages: Msg[] = [...((row.messages as Msg[]) ?? []), { role: "user", content: text }];
+
+  const client = new Anthropic();
+  const encoder = new TextEncoder();
+
+  const stream = new ReadableStream({
+    async start(controller) {
+      const send = (obj: unknown) => controller.enqueue(encoder.encode(JSON.stringify(obj) + "\n"));
+      send({ t: "session", id: state.id });
+
+      // Separate text from different tool rounds with one blank line.
+      let wroteText = false;
+      let needBreak = false;
+      try {
+        for (let round = 0; round < MAX_TOOL_ROUNDS; round++) {
+          const r = readiness(state.profile);
+          const s = client.messages.stream({
+            model: MODEL,
+            max_tokens: 1024,
+            system: systemPrompt(lang, state.profile, r.missing),
+            tools: TOOLS,
+            messages: trimHistory(messages),
+          });
+          s.on("text", (delta) => {
+            if (needBreak && wroteText) send({ t: "text", d: "\n\n" });
+            needBreak = false;
+            wroteText = true;
+            send({ t: "text", d: delta });
+          });
+          const final = await s.finalMessage();
+          messages.push({ role: "assistant", content: final.content });
+
+          if (final.stop_reason !== "tool_use") break;
+
+          const results: Anthropic.ToolResultBlockParam[] = [];
+          for (const block of final.content) {
+            if (block.type !== "tool_use") continue;
+            try {
+              const { result, effect } = await runTool(block.name, (block.input ?? {}) as Record<string, unknown>, state);
+              if (effect?.type === "plan") send({ t: "plan", url: effect.url, id: effect.planId });
+              if (effect?.type === "registered") send({ t: "registered", ref: effect.referenceCode });
+              results.push({ type: "tool_result", tool_use_id: block.id, content: JSON.stringify(result) });
+            } catch (err) {
+              console.error(`[advisor] tool ${block.name} failed:`, err);
+              results.push({ type: "tool_result", tool_use_id: block.id, content: "Tool failed. Continue without it.", is_error: true });
+            }
+          }
+          messages.push({ role: "user", content: results });
+          needBreak = true;
+        }
+      } catch (err) {
+        console.error("[advisor] model call failed:", err);
+        send({ t: "error", code: "model" });
+      }
+
+      // Final score with real school prices, then persist.
+      try {
+        const r = readiness(state.profile, await cheapestFit(state.profile));
+        messages = trimHistory(messages, 60);
+        await db
+          .update(advisorSessions)
+          .set({
+            messages,
+            profile: state.profile,
+            score: r.score,
+            tier: r.tier,
+            applicationId: state.applicationId,
+            planId: state.planId,
+            messageCount: row.messageCount + 1,
+            updatedAt: new Date().toISOString(),
+          })
+          .where(eq(advisorSessions.id, state.id));
+      } catch (err) {
+        console.error("[advisor] save failed:", err);
+      }
+      send({ t: "done" });
+      controller.close();
+    },
+  });
+
+  return new Response(stream, {
+    headers: { "Content-Type": "application/x-ndjson; charset=utf-8", "Cache-Control": "no-store" },
+  });
+}
