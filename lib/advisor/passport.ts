@@ -30,6 +30,27 @@ export type PassportChecks = {
   surname: string | null;
   givenNames: string | null;
   modelNotes: string;
+  /** Everything printed on the data page — team only, never sent to schools. */
+  data?: PassportData;
+};
+
+export type PassportData = {
+  fullName: string | null;
+  surname: string | null;
+  givenNames: string | null;
+  nameNative: string | null; // e.g. the Arabic name, if printed
+  sex: string | null;
+  birthDate: string | null; // YYYY-MM-DD
+  placeOfBirth: string | null;
+  nationality: string | null;
+  passportNumber: string | null;
+  personalNumber: string | null;
+  passportType: string | null;
+  issuingCountry: string | null;
+  issueDate: string | null; // YYYY-MM-DD
+  expiryDate: string | null; // YYYY-MM-DD
+  issuingAuthority: string | null;
+  mrz: string | null;
 };
 
 export type PassportResult = { status: "verified" | "review" | "rejected"; reason: string; checks: PassportChecks };
@@ -91,6 +112,11 @@ export function parseMrz(line1: string, line2: string) {
     birthDate: yymmdd(dob, false),
     expiryDate: yymmdd(exp, true),
     docNumberLast4: doc.replace(/</g, "").slice(-4),
+    docNumber: doc.replace(/</g, ""),
+    docType: l1.slice(0, 2).replace(/</g, ""),
+    sex: l2[20] === "<" ? null : l2[20],
+    personalNumber: l2.slice(28, 42).replace(/</g, "") || null,
+    lines: `${l1}\n${l2}`,
     surname: surname.replace(/</g, " ").trim(),
     givenNames: given.replace(/</g, " ").trim(),
   };
@@ -131,6 +157,29 @@ type VisionReport = {
   full_name_on_passport?: string;
   name_matches_applicant?: "yes" | "no" | "unsure";
   notes?: string;
+  surname?: string;
+  given_names?: string;
+  name_native?: string;
+  sex?: string;
+  date_of_birth?: string;
+  place_of_birth?: string;
+  nationality?: string;
+  passport_number?: string;
+  personal_number?: string;
+  passport_type?: string;
+  issuing_country?: string;
+  date_of_issue?: string;
+  date_of_expiry?: string;
+  issuing_authority?: string;
+};
+
+const str = (v: unknown, max = 120) => {
+  const s = typeof v === "string" ? v.trim() : "";
+  return s ? s.slice(0, max) : null;
+};
+const isoDate = (v: unknown) => {
+  const s = str(v, 20);
+  return s && /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : null;
 };
 
 /** Pull the first JSON object out of the model's reply. */
@@ -146,12 +195,13 @@ function parseReport(text: string): VisionReport {
 }
 
 export async function verifyPassport(image: Buffer, mediaType: "image/jpeg" | "image/png" | "image/webp", studentName: string): Promise<PassportResult> {
-  const client = new Anthropic();
-  // Plain JSON reply (no tools, no thinking settings): the most widely
-  // compatible way to call the model for a one-shot read.
+  const client = new Anthropic({ maxRetries: 0, timeout: 45_000 });
+  // Plain JSON reply, no thinking (this model thinks by default, which
+  // made the read slow enough to time out and could cut the reply off).
   const msg = await client.messages.create({
     model: process.env.ADVISOR_MODEL || "claude-sonnet-5-5",
-    max_tokens: 700,
+    max_tokens: 1500,
+    thinking: { type: "between_tools" } as unknown as Anthropic.ThinkingConfigParam,
     messages: [
       {
         role: "user",
@@ -169,6 +219,20 @@ Reply with ONLY a JSON object, no other text:
   "mrz_line1": first machine-readable line exactly as printed (44 characters, < as filler), "" if unreadable,
   "mrz_line2": second machine-readable line exactly as printed (44 characters), "" if unreadable,
   "full_name_on_passport": the holder's full name as printed (Latin letters),
+  "surname": as printed,
+  "given_names": as printed,
+  "name_native": the name in the local script (e.g. Arabic) if printed, else "",
+  "sex": "M", "F" or "X",
+  "date_of_birth": YYYY-MM-DD,
+  "place_of_birth": as printed,
+  "nationality": as printed,
+  "passport_number": as printed,
+  "personal_number": national/personal number if printed, else "",
+  "passport_type": as printed (usually "P"),
+  "issuing_country": as printed,
+  "date_of_issue": YYYY-MM-DD,
+  "date_of_expiry": YYYY-MM-DD,
+  "issuing_authority": authority or place of issue as printed, else "",
   "name_matches_applicant": "yes" if the passport holder is clearly the same person as the applicant name (allow different transliterations of Arabic names, missing middle names and different word order), "no" if it is clearly a different person, "unsure" otherwise,
   "notes": one short sentence on image quality or concerns
 }
@@ -212,6 +276,30 @@ Transcribe the machine-readable lines exactly; do not correct or guess character
     givenNames: mrz?.givenNames ?? null,
     modelNotes: String(r.notes ?? "").slice(0, 300),
   };
+
+  // Full record for the team. MRZ values win where their checksums pass,
+  // otherwise what the model read from the printed fields.
+  const sums = mrz?.checksums;
+  checks.data = {
+    fullName: checks.nameOnPassport,
+    surname: mrz?.surname || str(r.surname),
+    givenNames: mrz?.givenNames || str(r.given_names),
+    nameNative: str(r.name_native),
+    sex: mrz?.sex ?? str(r.sex, 3),
+    birthDate: (sums?.birth && mrz?.birthDate) || isoDate(r.date_of_birth) || mrz?.birthDate || null,
+    placeOfBirth: str(r.place_of_birth),
+    nationality: str(r.nationality) ?? mrz?.nationality ?? null,
+    passportNumber: (sums?.document && mrz?.docNumber) || str(r.passport_number, 20) || mrz?.docNumber || null,
+    personalNumber: mrz?.personalNumber ?? str(r.personal_number, 30),
+    passportType: mrz?.docType ?? str(r.passport_type, 5),
+    issuingCountry: str(r.issuing_country) ?? mrz?.issuingCountry ?? null,
+    issueDate: isoDate(r.date_of_issue),
+    expiryDate: (sums?.expiry && mrz?.expiryDate) || isoDate(r.date_of_expiry) || mrz?.expiryDate || null,
+    issuingAuthority: str(r.issuing_authority),
+    mrz: mrz?.lines ?? null,
+  };
+  if (!checks.birthDate) checks.birthDate = checks.data.birthDate;
+  if (!checks.expiryDate) checks.expiryDate = checks.data.expiryDate;
 
   const allSums = mrz ? Object.values(mrz.checksums).every(Boolean) : false;
 

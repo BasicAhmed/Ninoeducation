@@ -15,6 +15,7 @@ const T = {
     checking: "نتحقق من الجواز…",
     verified: "تم توثيق جوازك ✓",
     verifiedBody: "يمكنك الآن إرسال ملفك للمدارس.",
+    labels: { name: "الاسم", number: "رقم الجواز", nationality: "الجنسية", birthDate: "تاريخ الميلاد", expiryDate: "ينتهي في" },
     review: "استلمنا جوازك وسيراجعه فريقنا يدويًا خلال 24 ساعة.",
     sixMonths: "تنبيه: جوازك ينتهي خلال أقل من 6 أشهر. جدده قبل التقديم على التأشيرة.",
     errors: {
@@ -24,7 +25,12 @@ const T = {
       consent: "يرجى الموافقة أولًا.",
       type: "الصيغة غير مدعومة. استخدم صورة JPG أو PNG.",
       size: "الصورة كبيرة جدًا.",
-      attempts: "وصلت للحد الأقصى من المحاولات. راسلنا على واتساب.",
+      attempts: "وصلت للحد الأقصى من المحاولات اليوم. حاول غدًا أو اسأل نينو.",
+      timeout: "استغرق التحقق وقتًا أطول من المعتاد. حاول مرة أخرى.",
+      network: "انقطع الاتصال أثناء الرفع. تأكد من الإنترنت وحاول مرة أخرى.",
+      verify_failed: "تعذّر قراءة الجواز الآن. حاول مرة أخرى بعد قليل.",
+      server: "حدث خطأ في الخادم. حاول مرة أخرى.",
+      no_file: "لم تصل الصورة. اختر الصورة مرة أخرى.",
       default: "لم نتمكن من التحقق الآن. حاول مرة أخرى.",
     } as Record<string, string>,
   },
@@ -37,6 +43,7 @@ const T = {
     checking: "Checking your passport…",
     verified: "Passport verified ✓",
     verifiedBody: "You can now send your profile to schools.",
+    labels: { name: "Name", number: "Passport no.", nationality: "Nationality", birthDate: "Date of birth", expiryDate: "Expires" },
     review: "We received your passport; our team will review it by hand within 24 hours.",
     sixMonths: "Note: your passport expires in under 6 months. Renew it before applying for the visa.",
     errors: {
@@ -46,7 +53,12 @@ const T = {
       consent: "Please agree first.",
       type: "Unsupported format. Use a JPG or PNG photo.",
       size: "The image is too large.",
-      attempts: "You've reached the maximum number of attempts. Message us on WhatsApp.",
+      attempts: "You've reached today's attempt limit. Try again tomorrow or ask Nino.",
+      timeout: "The check took longer than usual. Please try again.",
+      network: "The connection dropped during upload. Check your internet and try again.",
+      verify_failed: "We couldn't read the passport right now. Please try again shortly.",
+      server: "Server error. Please try again.",
+      no_file: "The photo didn't arrive. Choose it again.",
       default: "We couldn't check it right now. Please try again.",
     } as Record<string, string>,
   },
@@ -55,8 +67,8 @@ const T = {
 /** Downscale to ≤2000px JPEG in the browser: faster upload, within API limits. */
 async function compress(file: File): Promise<Blob> {
   try {
-    const bmp = await createImageBitmap(file);
-    const scale = Math.min(1, 2000 / Math.max(bmp.width, bmp.height));
+    const bmp = await createImageBitmap(file, { imageOrientation: "from-image" });
+    const scale = Math.min(1, 1800 / Math.max(bmp.width, bmp.height));
     const canvas = document.createElement("canvas");
     canvas.width = Math.round(bmp.width * scale);
     canvas.height = Math.round(bmp.height * scale);
@@ -71,12 +83,13 @@ export function PassportUpload({
   planId,
   lang,
   status,
-  attempts,
+  details: initialDetails = null,
 }: {
   planId: string;
   lang: "ar" | "en";
   status: "verified" | "review" | null;
-  attempts: number;
+  attempts?: number;
+  details?: Record<string, string | null> | null;
 }) {
   const t = T[lang];
   const router = useRouter();
@@ -87,6 +100,7 @@ export function PassportUpload({
   const [detail, setDetail] = useState<string | null>(null);
   const [warn, setWarn] = useState(false);
   const [state, setState] = useState(status);
+  const [details, setDetails] = useState<Record<string, string | null> | null>(initialDetails);
 
   if (state === "verified")
     return (
@@ -96,6 +110,18 @@ export function PassportUpload({
           <h2 className="font-display text-xl">{t.verified}</h2>
           <p className="mt-1 text-sm text-nino-ink/70">{t.verifiedBody}</p>
           {warn && <p className="mt-2 text-sm text-amber-700">{t.sixMonths}</p>}
+          {details && (
+            <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
+              {(Object.keys(t.labels) as (keyof typeof t.labels)[])
+                .filter((k) => details[k])
+                .map((k) => (
+                  <div key={k} className="contents">
+                    <dt className="text-nino-ink/55">{t.labels[k]}</dt>
+                    <dd dir="ltr" className="text-start font-medium">{details[k]}</dd>
+                  </div>
+                ))}
+            </dl>
+          )}
         </div>
       </section>
     );
@@ -118,20 +144,35 @@ export function PassportUpload({
       const fd = new FormData();
       fd.append("passport", new File([blob], "passport.jpg", { type: blob.type || "image/jpeg" }));
       fd.append("consent", "yes");
-      const res = await fetch(`/api/plan/${planId}/passport`, { method: "POST", body: fd });
-      const j = await res.json();
+      let res: Response;
+      try {
+        res = await fetch(`/api/plan/${planId}/passport`, { method: "POST", body: fd });
+      } catch (e) {
+        setDetail(e instanceof Error ? e.message : null);
+        throw new Error("network");
+      }
+      // Read as text first: a timeout or gateway error isn't JSON, and we
+      // still want to show the student (and us) what happened.
+      const raw = await res.text();
+      let j: Record<string, unknown> & { error?: string; detail?: string };
+      try {
+        j = JSON.parse(raw);
+      } catch {
+        j = { error: res.status === 504 ? "timeout" : res.status === 413 ? "size" : "server", detail: `HTTP ${res.status} ${raw.slice(0, 100)}` };
+      }
       if (!res.ok) {
-        setDetail(j.detail || null);
+        setDetail(j.detail || `HTTP ${res.status}`);
         throw new Error(j.error || "default");
       }
-      track("passport_upload", { status: j.status });
+      track("passport_upload", { status: String(j.status) });
       if (j.status === "rejected") {
-        setError(j.reason);
-        setDetail(j.reason === "name_mismatch" && j.nameOnPassport ? `Passport: ${j.nameOnPassport}` : null);
+        setError(String(j.reason));
+        setDetail(j.reason === "name_mismatch" && j.nameOnPassport ? `Passport: ${j.nameOnPassport}` : String(j.reason));
       }
       else {
         setWarn(j.validSixMonths === false);
-        setState(j.status);
+        setDetails((j.details as Record<string, string | null>) ?? null);
+        setState(j.status as "verified" | "review");
         router.refresh();
       }
     } catch (e) {
@@ -164,7 +205,7 @@ export function PassportUpload({
       />
       <button
         type="button"
-        disabled={busy || attempts >= 5}
+        disabled={busy}
         onClick={() => (consent ? input.current?.click() : setError("consent"))}
         className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-full bg-nino-orange px-6 py-3 font-medium text-white disabled:opacity-50"
       >

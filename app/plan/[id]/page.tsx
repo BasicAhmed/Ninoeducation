@@ -11,6 +11,7 @@ import { SiteFooter } from "@/components/SiteFooter";
 import { getPlan } from "@/lib/advisor/plans";
 import { referralReady } from "@/lib/advisor/profile";
 import { PassportUpload } from "@/components/advisor/PassportUpload";
+import type { PassportChecks } from "@/lib/advisor/passport";
 import { SendToSchools } from "@/components/advisor/SendToSchools";
 import { OpenAdvisorButton } from "@/components/advisor/OpenAdvisorButton";
 import { SITE_URL } from "@/lib/constants";
@@ -105,6 +106,9 @@ export default async function PlanPage({ params }: { params: Promise<{ id: strin
   const referenceCode = apps[0]?.referenceCode ?? null;
   const updates = await planUpdates(plan.applicationId).catch(() => []);
   const passportStatus = plan.profile.passportVerified ? "verified" : docs.some((d) => d.status === "review") ? "review" : null;
+  const verifiedDoc = docs.filter((d) => d.status === "verified").sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
+  const pd = (verifiedDoc?.checks as PassportChecks | undefined)?.data;
+  const passportDetails = pd ? { name: pd.fullName, number: pd.passportNumber, nationality: pd.nationality, birthDate: pd.birthDate, expiryDate: pd.expiryDate } : null;
   const ready = referralReady(plan.profile);
   const missingInfo = ready.missing.filter((m) => m !== "passportVerified");
 
@@ -194,7 +198,7 @@ export default async function PlanPage({ params }: { params: Promise<{ id: strin
 
           {/* Passport */}
           {plan.applicationId && (
-            <PassportUpload planId={plan.id} lang={plan.lang} status={passportStatus} attempts={docs.length} />
+            <PassportUpload planId={plan.id} lang={plan.lang} status={passportStatus} details={passportDetails} />
           )}
 
           {/* Send to schools */}

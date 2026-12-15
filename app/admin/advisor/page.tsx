@@ -114,6 +114,33 @@ export default async function AdminAdvisorPage({ searchParams }: { searchParams:
                       {checks.modelNotes ? ` · ${checks.modelNotes}` : ""}
                     </span>
                   )}
+                  {checks?.data && (
+                    <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 text-xs sm:grid-cols-3">
+                      {(
+                        [
+                          ["الاسم", checks.data.fullName],
+                          ["بالعربي", checks.data.nameNative],
+                          ["رقم الجواز", checks.data.passportNumber],
+                          ["الجنسية", checks.data.nationality],
+                          ["الجنس", checks.data.sex],
+                          ["الميلاد", checks.data.birthDate],
+                          ["مكان الميلاد", checks.data.placeOfBirth],
+                          ["الرقم الوطني", checks.data.personalNumber],
+                          ["الإصدار", checks.data.issueDate],
+                          ["الانتهاء", checks.data.expiryDate],
+                          ["جهة الإصدار", checks.data.issuingAuthority],
+                          ["دولة الإصدار", checks.data.issuingCountry],
+                        ] as [string, string | null][]
+                      )
+                        .filter(([, v]) => v)
+                        .map(([k, v]) => (
+                          <div key={k}>
+                            <dt className="text-nino-ink/50">{k}</dt>
+                            <dd dir="auto" className="font-medium">{v}</dd>
+                          </div>
+                        ))}
+                    </dl>
+                  )}
                   <PassportAdminButtons docId={doc.id} canApprove={doc.status === "review"} hasImage={Boolean(doc.storagePath)} />
                 </div>
               )}
