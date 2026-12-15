@@ -81,10 +81,12 @@ function SectionHeading({
 export default async function Home() {
   const advisorOn = Boolean(process.env.ANTHROPIC_API_KEY);
   const lang = await getLang();
-  // Egyptian visitors see the Egypt offer on the homepage.
-  const fromEgypt = (await headers()).get("x-vercel-ip-country") === "EG";
+  // Egyptian visitors see the Egypt offer; South Africans get a local hero.
+  const country = (await headers()).get("x-vercel-ip-country");
+  const fromEgypt = country === "EG";
+  const fromSA = country === "ZA";
   const dict = dictionaries[lang];
-  const t = dict.hero;
+  const baseHero = dict.hero;
   const h = dict.home;
   const Arrow = lang === "ar" ? ArrowLeft : ArrowRight;
   const [schools, accommodations] = await Promise.all([
@@ -167,6 +169,25 @@ export default async function Home() {
   const card =
     "rounded-[26px] p-5 transition duration-300 hover:-translate-y-1 hover:shadow-[0_20px_40px_-20px_rgba(11,13,15,0.3)] sm:p-6";
 
+  // South Africans: train at home, no visa, rand prices.
+  const t = fromSA
+    ? {
+        ...baseHero,
+        ...(lang === "en"
+          ? {
+              titleLine1: "Become a pilot in South Africa.",
+              titleLine2: "Start right here.",
+              subtitle:
+                "Compare SACAA flight schools near you with real fees in rand, find bursaries and funding, and get a free Pilot Plan in two minutes. No visa, no fees to you.",
+            }
+          : {
+              titleLine1: "كن طيارًا في جنوب أفريقيا.",
+              titleLine2: "ابدأ من هنا.",
+              subtitle: "قارن مدارس الطيران القريبة منك بأسعار حقيقية بالراند، واعرف المنح والتمويل، واحصل على خطة طيار مجانية خلال دقيقتين.",
+            }),
+      }
+    : baseHero;
+
   // Headline words animate in one after another
   const line1 = t.titleLine1.split(" ");
   const line2 = t.titleLine2.split(" ");
@@ -225,7 +246,7 @@ export default async function Home() {
               style={{ animationDelay: "0.1s" }}
             >
               <span className="live-ping h-2 w-2 rounded-full bg-nino-orange" />
-              {h.heroTag}
+              {fromSA ? (lang === "en" ? "Free for South African students" : "مجاني للطلاب الجنوب أفريقيين") : h.heroTag}
             </span>
             <h1
               aria-label={`${t.titleLine1} ${t.titleLine2}`}
@@ -353,6 +374,27 @@ export default async function Home() {
         <section className="bg-nino-cream pb-24">
           <div className="mx-auto max-w-6xl space-y-4 px-5 sm:px-6">
             {fromEgypt && <EgyptOfferBanner lang={lang} />}
+            {fromSA && (
+              <div className="rounded-[24px] bg-nino-ink p-6 text-white">
+                <p className="font-mono text-xs uppercase tracking-widest text-nino-orange">🇿🇦 {lang === "en" ? "For South Africans" : "للجنوب أفريقيين"}</p>
+                <h3 className="mt-2 font-display text-2xl">{lang === "en" ? "Everything you need to start flying at home" : "كل ما تحتاجه لتبدأ الطيران في بلدك"}</h3>
+                <div className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
+                  {(
+                    [
+                      ["/become-a-pilot", lang === "en" ? "How to become a pilot" : "كيف تصبح طيارًا"],
+                      ["/become-a-pilot/bursaries", lang === "en" ? "Bursaries & funding" : "المنح والتمويل"],
+                      ["/become-a-pilot/ppl-cost", lang === "en" ? "PPL cost in rand" : "تكلفة PPL بالراند"],
+                      ["/become-a-pilot/part-time", lang === "en" ? "Train part-time" : "الدراسة الجزئية"],
+                      ["/become-a-pilot/requirements", lang === "en" ? "Matric & medical" : "المواد والفحص الطبي"],
+                    ] as const
+                  ).map(([href, label]) => (
+                    <Link key={href} href={localHref(lang, href)} className="rounded-xl bg-white/5 px-4 py-3 text-sm transition hover:bg-white/10">
+                      {label} →
+                    </Link>
+                  ))}
+                </div>
+              </div>
+            )}
             <Reveal>
               <FreeServices lang={lang} />
             </Reveal>

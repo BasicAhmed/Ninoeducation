@@ -12,6 +12,7 @@ import { SiteFooter } from "@/components/SiteFooter";
 import { getLang } from "@/lib/i18n/get-lang";
 import { dictionaries } from "@/lib/i18n/dictionaries";
 import { SchoolViewBeacon } from "@/components/SchoolViewBeacon";
+import { RandHint } from "@/components/RandHint";
 
 export const dynamic = "force-dynamic";
 
@@ -202,6 +203,7 @@ export default async function SchoolProfilePage({
             <div dir="ltr" className="text-end">
               <div className="font-display text-3xl text-nino-orange">
                 {formatUsdRange(school.priceMinUsd, school.priceMaxUsd)}
+                <RandHint min={school.priceMinUsd} max={school.priceMaxUsd} />
               </div>
             </div>
             <p className="mt-1 text-xs text-nino-ink/50">

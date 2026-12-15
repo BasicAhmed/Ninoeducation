@@ -4,6 +4,7 @@ import { ExternalLink } from "lucide-react";
 import { dictionaries, type Lang } from "@/lib/i18n/dictionaries";
 import { schoolName, schoolShortEn } from "@/lib/school-text";
 import { formatUsdRange } from "@/lib/currency";
+import { RandHint } from "@/components/RandHint";
 
 type School = {
   slug: string;
@@ -100,6 +101,7 @@ export function SchoolCard({
         <div dir="ltr" className="text-end text-sm">
           <div className="font-medium">
             {formatUsdRange(school.priceMinUsd, school.priceMaxUsd)}
+            <RandHint min={school.priceMinUsd} max={school.priceMaxUsd} />
           </div>
           <div className="text-xs text-nino-ink/50">{t.schoolCard.estimatedUsd}</div>
         </div>

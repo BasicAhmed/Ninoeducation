@@ -12,6 +12,7 @@ export function CountrySelect({
   error,
   lang = "ar",
   restrictTo,
+  priority,
 }: {
   id: string;
   label: string;
@@ -20,6 +21,8 @@ export function CountrySelect({
   error?: string;
   lang?: Lang;
   restrictTo?: string[];
+  /** Shown first; every other country follows, so nobody is left out. */
+  priority?: string[];
 }) {
   const options = restrictTo
     ? restrictTo
@@ -37,11 +40,32 @@ export function CountrySelect({
         className={`mt-1.5 w-full ${inputClass(!!error)}`}
       >
         <option value="">{dictionaries[lang].apply.chooseCountry}</option>
-        {options.map((c) => (
-          <option key={c.code} value={c.code}>
-            {lang === "ar" ? c.name : c.nameEn}
-          </option>
-        ))}
+        {priority && !restrictTo ? (
+          <>
+            {priority
+              .map((code) => COUNTRIES.find((c) => c.code === code))
+              .filter((c): c is (typeof COUNTRIES)[number] => !!c)
+              .map((c) => (
+                <option key={c.code} value={c.code}>
+                  {lang === "ar" ? c.name : c.nameEn}
+                </option>
+              ))}
+            <option disabled>──────────</option>
+            {options
+              .filter((c) => !priority.includes(c.code))
+              .map((c) => (
+                <option key={c.code} value={c.code}>
+                  {lang === "ar" ? c.name : c.nameEn}
+                </option>
+              ))}
+          </>
+        ) : (
+          options.map((c) => (
+            <option key={c.code} value={c.code}>
+              {lang === "ar" ? c.name : c.nameEn}
+            </option>
+          ))
+        )}
       </select>
       {error && <p className="mt-1 text-xs text-red-500">{error}</p>}
     </div>

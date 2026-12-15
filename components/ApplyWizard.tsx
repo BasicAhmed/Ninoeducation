@@ -28,6 +28,14 @@ import { inputClass } from "@/lib/form-styles";
 import { dictionaries, type Lang } from "@/lib/i18n/dictionaries";
 import { OfferCheckCard } from "@/components/OfferCheckCard";
 import { egyptOfferCheck } from "@/lib/offers";
+import { zar } from "@/lib/currency";
+
+/** "$40,000 to $70,000" → "$40,000 to $70,000 · ≈ R696 000 – R1 218 000" */
+function withRand(label: string) {
+  const nums = [...label.matchAll(/\$([\d,]+)/g)].map((m) => Number(m[1].replace(/,/g, "")));
+  if (!nums.length) return label;
+  return `${label} · ≈ ${nums.map((n) => zar(n)).join(" – ")}`;
+}
 
 const EASE = "cubic-bezier(0.65,0,0.35,1)";
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -148,6 +156,9 @@ export function ApplyWizard({
     preferredStart: "",
     notes: "",
   });
+  // South Africans (by nationality or where they live): rand amounts, no visa.
+  const local = data.nationality === "ZA" || data.currentResidence === "ZA";
+
   // Egypt offer: shown live as the student picks a programme and school.
   const chosenSchool = schoolSlug || (data.schoolChoice === "specific" ? data.selectedSchool : "");
   const offer = egyptOfferCheck({
@@ -463,7 +474,7 @@ export function ApplyWizard({
                   value={data.nationality}
                   onChange={(v) => set("nationality", v)}
                   error={showErrors ? currentErrors.nationality : undefined}
-                  restrictTo={PRIORITY_COUNTRY_CODES}
+                  priority={lang === "en" ? ["ZA", ...PRIORITY_COUNTRY_CODES.filter((c) => c !== "ZA")] : PRIORITY_COUNTRY_CODES}
                 />
                 <CountrySelect
                   lang={lang}
@@ -472,7 +483,13 @@ export function ApplyWizard({
                   value={data.currentResidence}
                   onChange={(v) => set("currentResidence", v)}
                   error={showErrors ? currentErrors.currentResidence : undefined}
+                  priority={lang === "en" ? ["ZA", ...PRIORITY_COUNTRY_CODES.filter((c) => c !== "ZA")] : PRIORITY_COUNTRY_CODES}
                 />
+                {local && (
+                  <p className="rounded-xl bg-nino-cream px-4 py-3 text-sm">
+                    🇿🇦 {lang === "ar" ? "لا تحتاج تأشيرة دراسة. ستتدرب في بلدك." : "No study visa needed. You'll train at home."}
+                  </p>
+                )}
               </div>
             </Panel>
 
@@ -652,10 +669,20 @@ export function ApplyWizard({
               <p className="-mt-3 mb-6 text-sm text-nino-ink/60">
                 {t.moneySubtitle}
               </p>
+              {local && (
+                <div className="mb-6 rounded-2xl border border-nino-orange/30 bg-nino-orange/5 p-4 text-sm leading-relaxed">
+                  <p className="font-medium">🇿🇦 {lang === "ar" ? "تتدرب في بلدك" : "Training at home"}</p>
+                  <p className="mt-1 text-nino-ink/70">
+                    {lang === "ar"
+                      ? "بدون تأشيرة ولا تذاكر سفر. إذا كنت ستسكن في بيتك، اختر «لا» في سؤال السكن. نينو يساعدك في منحة SACAA ومنح TETA والقروض."
+                      : "No visa and no flights to pay for. Living at home? Answer \"No\" to the housing question. Nino helps you with the SACAA bursary, TETA-funded places and loans."}
+                  </p>
+                </div>
+              )}
               <div className="space-y-6">
                 <ChoiceGroup
                   label={t.budgetLabel}
-                  options={BUDGET_OPTIONS.map((b) => ({ value: b, label: b }))}
+                  options={BUDGET_OPTIONS.map((b) => ({ value: b, label: local ? withRand(b) : b }))}
                   value={data.estimatedBudget}
                   onChange={(v) => set("estimatedBudget", v)}
                   error={showErrors ? currentErrors.estimatedBudget : undefined}

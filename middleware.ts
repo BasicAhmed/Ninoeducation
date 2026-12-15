@@ -32,7 +32,7 @@ export function middleware(request: NextRequest) {
     const requestHeaders = new Headers(request.headers);
     requestHeaders.set("x-nino-lang", "en");
 
-    return NextResponse.rewrite(url, { request: { headers: requestHeaders } });
+    return withCountry(request, NextResponse.rewrite(url, { request: { headers: requestHeaders } }));
   }
 
   // South Africans arriving on the Arabic homepage get the English site,
@@ -49,7 +49,17 @@ export function middleware(request: NextRequest) {
     return NextResponse.redirect(url, 307);
   }
 
-  return NextResponse.next();
+  return withCountry(request, NextResponse.next());
+}
+
+// Lets client components show local touches (rand prices for South
+// Africans) without making pages dynamic.
+function withCountry(request: NextRequest, res: NextResponse) {
+  const cc = request.headers.get("x-vercel-ip-country");
+  if (cc && /^[A-Z]{2}$/.test(cc) && request.cookies.get("nino_cc")?.value !== cc) {
+    res.cookies.set("nino_cc", cc, { path: "/", maxAge: 60 * 60 * 24 * 30, sameSite: "lax" });
+  }
+  return res;
 }
 
 export const config = {

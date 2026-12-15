@@ -40,6 +40,7 @@ export function GuideArticle({
   faqItems,
   related,
   children,
+  nextPrompt,
 }: {
   path: string;
   lang: Lang;
@@ -49,6 +50,8 @@ export function GuideArticle({
   faqItems: FaqItem[];
   related?: RelatedGuide[];
   children: React.ReactNode;
+  /** What the visitor asks Nino from this page's final call to action. */
+  nextPrompt?: string;
 }) {
   const t = CHROME[lang];
   const url = `${SITE_URL}${lang === "en" ? "/en" : ""}${path}`;
@@ -167,9 +170,10 @@ export function GuideArticle({
             title={t.ctaTitle}
             body={t.ctaBody}
             prompt={
-              lang === "en"
+              nextPrompt ??
+              (lang === "en"
                 ? `I just read "${title}". Based on that, what should I do next, and which schools fit me?`
-                : `قرأت للتو "${title}". بناءً على ذلك، ما خطوتي التالية وأي المدارس تناسبني؟`
+                : `قرأت للتو "${title}". بناءً على ذلك، ما خطوتي التالية وأي المدارس تناسبني؟`)
             }
           />
         </article>

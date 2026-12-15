@@ -10,6 +10,7 @@ export type Country = { code: string; name: string; nameEn: string; dialCode: st
 export const PRIORITY_COUNTRY_CODES = [
   "SA", "AE", "EG", "KW", "QA", "BH", "OM", "JO", "IQ", "SY",
   "LB", "PS", "YE", "MA", "DZ", "TN", "LY", "SD", "IN",
+  "ZA", "ZW", "NG", "KE", "ZM", "BW", "NA",
 ];
 
 export const COUNTRIES: Country[] = [

@@ -60,10 +60,14 @@ export default async function BecomeAPilot() {
           : "Train at home with no visa and no flights to pay for. What it costs in rand, what you need from school, how people actually fund it, and which SACAA schools fit you."
       }
       faqItems={faq}
+      nextPrompt={ar ? "أنا من جنوب أفريقيا وأريد أن أصبح طيارًا. من أين أبدأ؟" : "I'm South African and I want to become a pilot. Where do I start?"}
       related={[
         { title: ar ? "شروط الطيار" : "Pilot requirements", href: "/guides/pilot-requirements" },
         { title: ar ? "رواتب الطيارين" : "Pilot salaries and jobs", href: "/guides/pilot-salary-and-jobs" },
-        { title: ar ? "الفحص الطبي SACAA" : "SACAA medical requirements", href: "/guides/sacaa-medical-requirements" },
+        { title: ar ? "منح دراسة الطيران" : "Pilot bursaries in South Africa", href: "/become-a-pilot/bursaries" },
+        { title: ar ? "تكلفة رخصة PPL" : "PPL cost in rand", href: "/become-a-pilot/ppl-cost" },
+        { title: ar ? "الدراسة الجزئية" : "Train part-time while working", href: "/become-a-pilot/part-time" },
+        { title: ar ? "المواد المطلوبة من الثانوية" : "Matric subjects and requirements", href: "/become-a-pilot/requirements" },
       ]}
     >
       <section id="start">
@@ -129,9 +133,7 @@ export default async function BecomeAPilot() {
               </tr>
               <tr className="border-t border-nino-line">
                 <td className="p-3">PPL</td>
-                <td className="p-3">
-                  {zar(15000)} – {zar(25000)}
-                </td>
+                <td className="p-3">R180 000 – R280 000</td>
               </tr>
               <tr className="border-t border-nino-line">
                 <td className="p-3">{ar ? "الفحص الطبي والاختبارات والمواد" : "Medical, exams and materials"}</td>
