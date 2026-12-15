@@ -11,7 +11,8 @@ export type StudentProfile = {
   name?: string;
   email?: string;
   whatsapp?: string;
-  country?: string; // ISO-2 code, e.g. SA
+  country?: string; // ISO-2 nationality code, e.g. SA
+  residence?: string; // ISO-2 code of the country they live in now (e.g. a Sudanese living in Egypt: EG)
   age?: number;
   licenceGoal?: LicenceGoal;
   currentLevel?: "none" | "student_pilot" | "ppl" | "cpl";
@@ -34,7 +35,7 @@ export type ScorePart = { label: string; points: number; max: number };
 export type Readiness = { score: number; tier: "hot" | "warm" | "cold"; parts: ScorePart[]; missing: (keyof StudentProfile)[] };
 
 const KEYS: (keyof StudentProfile)[] = [
-  "name", "email", "whatsapp", "country", "age", "licenceGoal", "currentLevel", "budgetUsd", "funding",
+  "name", "email", "whatsapp", "country", "residence", "age", "licenceGoal", "currentLevel", "budgetUsd", "funding",
   "english", "medical", "startMonths", "cityPref", "accommodationNeeded", "parentInvolved", "parentName", "parentEmail", "parentWhatsapp", "notes",
 ];
 
@@ -126,7 +127,7 @@ export function readiness(p: StudentProfile, cheapestFitUsd?: number): Readiness
 /** The fields a school needs before a referral is worth sending. */
 export function referralReady(p: StudentProfile) {
   const required: (keyof StudentProfile)[] = [
-    "name", "email", "whatsapp", "country", "age", "licenceGoal", "budgetUsd", "funding", "english", "medical", "startMonths",
+    "name", "email", "whatsapp", "country", "residence", "age", "licenceGoal", "budgetUsd", "funding", "english", "medical", "startMonths",
   ];
   const missing = required.filter((k) => p[k] === undefined || p[k] === "");
   return { ok: missing.length === 0 && Boolean(p.passportVerified), missing, passport: Boolean(p.passportVerified) };

@@ -151,6 +151,7 @@ export function ApplyWizard({
   // Egypt offer: shown live as the student picks a programme and school.
   const chosenSchool = schoolSlug || (data.schoolChoice === "specific" ? data.selectedSchool : "");
   const offer = egyptOfferCheck({
+    residence: data.currentResidence,
     country: data.nationality,
     goal: data.desiredLicense,
     schools: chosenSchool ? schools.filter((s) => s.slug === chosenSchool).map((s) => ({ slug: s.slug, offerEligible: Boolean(s.offerEligible) })) : [],
@@ -629,7 +630,7 @@ export function ApplyWizard({
                           {schools.map((s) => (
                             <option key={s.slug} value={s.slug}>
                               {s.nameAr}
-                              {data.nationality === "EG" && s.offerEligible ? " 🎁" : ""}
+                              {(data.currentResidence || data.nationality) === "EG" && s.offerEligible ? " 🎁" : ""}
                             </option>
                           ))}
                         </select>

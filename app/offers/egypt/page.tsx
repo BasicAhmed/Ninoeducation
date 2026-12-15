@@ -14,11 +14,11 @@ export async function generateMetadata() {
   return buildMetadata({
     path: "/offers/egypt",
     lang,
-    title: lang === "ar" ? "عرض طلاب مصر: الشهر الأول سكن مجاني لدراسة الطيران | نينو" : "Egypt Offer: First Month's Accommodation Free for Pilot Students | Nino",
+    title: lang === "ar" ? "عرض المقيمين في مصر: الشهر الأول سكن مجاني لدراسة الطيران | نينو" : "Egypt Offer: First Month's Accommodation Free for Pilot Students Living in Egypt | Nino",
     description:
       lang === "ar"
-        ? "للطلاب المصريين: سجّل عبر نينو في PPL أو CPL واحصل على الشهر الأول سكن مجانًا، مع استقبال وتوصيل المطار وشريحة اتصال. الشروط والأحكام."
-        : "For Egyptian students: register through Nino for a PPL or CPL and get your first month's accommodation free, plus airport pickup and drop-off and a SIM card. Terms apply.",
+        ? "للطلاب المقيمين في مصر من أي جنسية: سجّل عبر نينو في PPL أو CPL واحصل على الشهر الأول سكن مجانًا، مع استقبال وتوصيل المطار وشريحة اتصال. الشروط والأحكام."
+        : "For students living in Egypt, of any nationality: register through Nino for a PPL or CPL and get your first month's accommodation free, plus airport pickup and drop-off and a SIM card. Terms apply.",
   });
 }
 
@@ -53,7 +53,7 @@ export default async function EgyptOffer() {
       benefits={
         ar
           ? [
-              { icon: BedDouble, title: "الشهر الأول سكن مجاني", body: "خاص بطلاب مصر في المدارس المشاركة." },
+              { icon: BedDouble, title: "الشهر الأول سكن مجاني", body: "للمقيمين في مصر من أي جنسية، في المدارس المشاركة." },
               { icon: PlaneLanding, title: "استقبال من المطار", body: "مجانًا لكل طلاب نينو." },
               { icon: PlaneTakeoff, title: "توصيل للمطار", body: "عند المغادرة، مجانًا لكل طلاب نينو." },
               { icon: Smartphone, title: "شريحة اتصال", body: "شريحة جنوب أفريقية جاهزة عند وصولك." },
@@ -61,7 +61,7 @@ export default async function EgyptOffer() {
               { icon: BadgeCheck, title: "مجاني بالكامل", body: "خدمة نينو مجانية للطالب؛ المدارس هي التي تدفع لنا." },
             ]
           : [
-              { icon: BedDouble, title: "First month's housing free", body: "For Egyptian students at participating schools." },
+              { icon: BedDouble, title: "First month's housing free", body: "For students living in Egypt, any nationality, at participating schools." },
               { icon: PlaneLanding, title: "Airport pickup", body: "Free for every Nino student." },
               { icon: PlaneTakeoff, title: "Airport drop-off", body: "When you leave, free for every Nino student." },
               { icon: Smartphone, title: "SIM card", body: "A South African SIM ready when you land." },
@@ -72,14 +72,16 @@ export default async function EgyptOffer() {
       faq={
         ar
           ? [
+              { q: "أنا سوداني (أو من جنسية أخرى) ومقيم في مصر، هل العرض يشملني؟", a: "نعم. العرض للمقيمين في مصر من أي جنسية." },
               { q: "هل العرض لكل البرامج؟", a: "لا. لبرامج PPL أو CPL فقط، في المدارس المشاركة." },
               { q: "متى يُفعّل؟", a: "بعد تسجيلك في المدرسة عبر نينو ودفع أول قسط دراسي." },
-              { q: "هل الخدمات الأخرى مجانية لغير المصريين؟", a: "نعم. الاستقبال والتوصيل من وإلى المطار وشريحة الاتصال والمساعدة في السكن مجانية لكل طلاب نينو من كل الدول. الشهر الأول المجاني خاص بطلاب مصر." },
+              { q: "هل الخدمات الأخرى مجانية لمن لا يقيم في مصر؟", a: "نعم. الاستقبال والتوصيل من وإلى المطار وشريحة الاتصال والمساعدة في السكن مجانية لكل طلاب نينو من كل الدول. الشهر الأول المجاني خاص بالمقيمين في مصر." },
             ]
           : [
+              { q: "I'm Sudanese (or another nationality) living in Egypt. Am I included?", a: "Yes. The offer is for anyone living in Egypt, of any nationality." },
               { q: "Is it for every programme?", a: "No. PPL or CPL only, at participating schools." },
               { q: "When does it activate?", a: "Once you enrol at the school through Nino and pay the first tuition instalment." },
-              { q: "Are the other services free for non-Egyptians?", a: "Yes. Airport pickup and drop-off, a SIM card and accommodation help are free for every Nino student from every country. The free first month is for Egyptian students." },
+              { q: "Are the other services free if I don't live in Egypt?", a: "Yes. Airport pickup and drop-off, a SIM card and accommodation help are free for every Nino student from every country. The free first month is for students living in Egypt." },
             ]
       }
     >
@@ -113,7 +115,7 @@ export default async function EgyptOffer() {
             lang={lang}
             source="offer:egypt"
             title={ar ? "شوف إذا كنت مؤهلًا خلال دقيقتين" : "See if you qualify in 2 minutes"}
-            prompt={ar ? "أنا من مصر وعايز أعرف إذا كنت مؤهل لعرض الشهر الأول سكن مجاني. ساعدني أبدأ." : "I'm Egyptian and want to know if I qualify for the free first month of housing. Help me start."}
+            prompt={ar ? "أنا مقيم في مصر وعايز أعرف إذا كنت مؤهل لعرض الشهر الأول سكن مجاني. ساعدني أبدأ." : "I live in Egypt and want to know if I qualify for the free first month of housing. Help me start."}
           />
         </div>
       </section>

@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Check, Circle, Gift, X } from "lucide-react";
 import { EGYPT_OFFER, type OfferCheck } from "@/lib/offers";
 
-// Shows an Egyptian student where they stand on the Egypt offer: what's
+// Shows a student living in Egypt where they stand on the Egypt offer: what's
 // done, what's still open, and what to change if they're not eligible.
 export function OfferCheckCard({ lang, check, className = "" }: { lang: "ar" | "en"; check: OfferCheck; className?: string }) {
   if (!check.applies) return null;

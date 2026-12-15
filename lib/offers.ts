@@ -7,12 +7,12 @@ export const FREE_SERVICES = {
   en: ["Airport pickup when you arrive", "Airport drop-off when you leave", "A South African SIM card", "Help finding accommodation", "Arrival support: bank, transport, your first week"],
 };
 
-/** Egypt offer: register through Nino → first month's accommodation free. */
+/** Egypt offer: students living in Egypt (any nationality) who register through Nino → first month's accommodation free. */
 export const EGYPT_OFFER = {
-  country: "EG",
+  country: "EG", // country of residence, not nationality
   // PPL or CPL programmes only (CPL with instrument rating counts as CPL).
   goals: ["PPL", "CPL", "CPL_IR"] as string[],
-  title: { ar: "عرض خاص لطلاب مصر", en: "Special offer for Egyptian students" },
+  title: { ar: "عرض خاص للمقيمين في مصر", en: "Special offer for students living in Egypt" },
   headline: { ar: "الشهر الأول سكن مجاني", en: "First month's accommodation free" },
   short: {
     ar: "سجّل عبر نينو واحصل على الشهر الأول سكن مجانًا، بالإضافة إلى الاستقبال والتوصيل من وإلى المطار وشريحة الاتصال.",
@@ -20,7 +20,7 @@ export const EGYPT_OFFER = {
   },
   terms: {
     ar: [
-      "للطلاب الحاملين للجنسية المصرية.",
+      "للطلاب المقيمين في مصر وقت التسجيل، من أي جنسية (مصريين، سودانيين، وغيرهم). قد يُطلب إثبات الإقامة.",
       "لبرامج PPL أو CPL فقط (لا يشمل ATPL أو تقييمات منفصلة فقط).",
       "في مدارس الطيران المشاركة في العرض فقط.",
       "التسجيل وإرسال الملف عبر نينو (خطة طيار، جواز موثّق، اتفاقية موقّعة، إقرار الجدية).",
@@ -29,7 +29,7 @@ export const EGYPT_OFFER = {
       "لا يُجمع مع عروض أخرى. يحق لنينو تعديل العرض أو إيقافه في أي وقت دون أثر على الطلاب المسجلين مسبقًا.",
     ],
     en: [
-      "For students holding Egyptian nationality.",
+      "For students living in Egypt when they register, of any nationality (Egyptian, Sudanese and others). Proof of residence may be requested.",
       "PPL or CPL programmes only (not ATPL or standalone ratings).",
       "At participating flight schools only.",
       "Registered and sent through Nino (Pilot Plan, verified passport, signed agreement, seriousness declaration).",
@@ -41,7 +41,7 @@ export const EGYPT_OFFER = {
 };
 
 export type OfferCheck = {
-  applies: boolean; // Egyptian, so the offer is relevant
+  applies: boolean; // lives in Egypt (or Egyptian, residence unknown)
   eligible: boolean; // every condition met so far
   items: { ok: boolean | null; ar: string; en: string }[]; // null = not decided yet
 };
@@ -52,7 +52,8 @@ export type OfferCheck = {
  * (PPL, CPL, IR, ME, ATPL_THEORY).
  */
 export function egyptOfferCheck(x: {
-  country?: string | null;
+  residence?: string | null; // country the student lives in now
+  country?: string | null; // nationality, used only when residence isn't known yet
   goal?: string | null;
   schools: { slug: string; offerEligible: boolean }[]; // the student's chosen/plan schools (empty = not chosen yet)
   eligibleSchoolNames?: string[];
@@ -60,14 +61,18 @@ export function egyptOfferCheck(x: {
   sentThroughNino?: boolean;
   stage?: "apply" | "plan";
 }): OfferCheck {
-  if (x.country !== EGYPT_OFFER.country) return { applies: false, eligible: false, items: [] };
+  const lives = x.residence ? x.residence === EGYPT_OFFER.country : null;
+  // Show it to anyone living in Egypt; and to Egyptians whose residence we don't know yet.
+  if (lives === false || (lives === null && x.country !== EGYPT_OFFER.country)) return { applies: false, eligible: false, items: [] };
   const goalOk = x.goal ? EGYPT_OFFER.goals.includes(x.goal) : null;
   const anyEligible = x.schools.some((s) => s.offerEligible);
   const schoolOk = x.schools.length ? anyEligible : null;
   const names = x.eligibleSchoolNames?.length ? x.eligibleSchoolNames.join("، ") : "";
   const namesEn = x.eligibleSchoolNames?.length ? x.eligibleSchoolNames.join(", ") : "";
   const items: OfferCheck["items"] = [
-    { ok: true, ar: "الجنسية المصرية", en: "Egyptian nationality" },
+    lives
+      ? { ok: true, ar: "مقيم في مصر", en: "Living in Egypt" }
+      : { ok: null, ar: "تأكيد أنك مقيم في مصر حاليًا", en: "Confirm you currently live in Egypt" },
     {
       ok: goalOk,
       ar: goalOk === false ? "اختر برنامج PPL أو CPL (العرض لا يشمل البرامج الأخرى)" : "برنامج PPL أو CPL",
@@ -98,6 +103,6 @@ export function egyptOfferCheck(x: {
   } else {
     items.push({ ok: null, ar: "إكمال التسجيل عبر نينو حتى التحاقك بالمدرسة", en: "Complete your registration through Nino until you enrol" });
   }
-  const eligible = items.every((i) => i.ok !== false) && goalOk !== null;
+  const eligible = items.every((i) => i.ok !== false) && goalOk !== null && lives === true;
   return { applies: true, eligible, items };
 }

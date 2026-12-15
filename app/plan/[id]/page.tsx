@@ -136,8 +136,9 @@ export default async function PlanPage({ params }: { params: Promise<{ id: strin
     db.select().from(planFiles).where(eq(planFiles.planId, plan.id)),
   ]);
   const accepted = refs.some((r) => ACCEPTED.includes(r.status));
-  const allSchools = plan.profile.country === "EG" ? await getPublishedSchools() : [];
+  const allSchools = (plan.profile.residence ?? plan.profile.country) === "EG" ? await getPublishedSchools() : [];
   const egyptCheck = egyptOfferCheck({
+    residence: plan.profile.residence,
     country: plan.profile.country,
     goal: plan.profile.licenceGoal,
     schools: plan.schools.map((s) => ({ slug: s.slug, offerEligible: s.offerEligible })),
