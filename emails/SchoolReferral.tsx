@@ -23,6 +23,7 @@ export type ReferralFacts = {
   readiness: number;
   passportVerified: boolean;
   passportValidUntil: string | null;
+  studentSignedAt?: string | null;
 };
 
 export function schoolReferralSubject(f: ReferralFacts, schoolName: string) {
@@ -62,6 +63,7 @@ export function SchoolReferralEmail({
         ? `Verified by Nino ✓${facts.passportValidUntil ? ` (valid until ${facts.passportValidUntil})` : ""}`
         : "Not yet verified",
     ],
+    ["Student agreement", facts.studentSignedAt ? `Signed with Nino ✓ (${facts.studentSignedAt.slice(0, 10)})` : "—"],
     ["Nino readiness score", `${facts.readiness}/100`],
   ];
 
@@ -73,7 +75,7 @@ export function SchoolReferralEmail({
       <Text style={{ fontSize: "20px", fontWeight: 700, color: COLORS.ink, margin: "0 0 8px" }}>A verified student has chosen {schoolName}</Text>
       <Text style={{ fontSize: "14px", color: "rgba(11,13,15,0.7)", lineHeight: "1.6", margin: "0 0 20px" }}>
         {facts.firstName} built a training plan with Nino Education and selected your school. Their profile and documents have been checked by
-        our team. Contact details are released on your private referral page once you accept the referral terms below.
+        our team. Contact details are released on your private referral page once you sign the referral agreement (summary below).
       </Text>
 
       <Section style={{ border: "1px solid #e6e1da", borderRadius: "12px", padding: "8px 16px" }}>
@@ -101,11 +103,11 @@ export function SchoolReferralEmail({
 
       <Section style={{ textAlign: "center", margin: "24px 0 6px" }}>
         <Button href={url} style={{ backgroundColor: COLORS.orange, color: "#fff", borderRadius: "999px", padding: "14px 28px", fontSize: "15px", fontWeight: 700 }}>
-          Review &amp; respond
+          Review &amp; sign
         </Button>
       </Section>
       <Text style={{ fontSize: "12px", color: "rgba(11,13,15,0.5)", textAlign: "center", margin: "6px 0 0" }}>
-        One click: accept and get contact details, ask for more information, or decline.
+        Sign the referral agreement online to get contact details, or ask for more information.
       </Text>
       <Hr style={{ borderColor: "rgba(11,13,15,0.1)", margin: "20px 0 0" }} />
     </EmailLayout>

@@ -11,7 +11,7 @@ const STATUS: Record<string, string> = {
   sent: "أُرسلت",
   pending_email: "بدون إيميل مدرسة",
   viewed: "شاهدتها المدرسة",
-  interested: "قبلت الشروط ✓",
+  interested: "وقّعت الاتفاقية ✓",
   needs_info: "تحتاج معلومات",
   declined: "اعتذرت",
   enrolled: "سجّل الطالب",
@@ -78,7 +78,13 @@ export default async function AdminReferralsPage() {
               </p>
               {r.termsAcceptedAt && (
                 <p className="mt-1 text-xs text-green-700">
-                  وافق على الشروط: {r.termsAcceptedBy} · {new Date(r.termsAcceptedAt).toLocaleString("ar-EG")} · IP {r.termsAcceptedIp ?? "—"}
+                  ✍️ وقّع الاتفاقية: {r.termsAcceptedBy}
+                  {r.signerRole ? ` (${r.signerRole})` : ""} · {new Date(r.termsAcceptedAt).toLocaleString("ar-EG")} · IP {r.termsAcceptedIp ?? "—"}
+                  {r.signaturePng && (
+                    <a href={`/r/${r.token}/agreement`} target="_blank" className="ms-2 font-medium underline">
+                      الاتفاقية الموقّعة PDF
+                    </a>
+                  )}
                 </p>
               )}
               {r.schoolNote && <p className="mt-1 text-xs">ملاحظة المدرسة: {r.schoolNote}</p>}

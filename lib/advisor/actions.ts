@@ -12,16 +12,84 @@ import { ADMIN_NOTIFICATION_EMAIL, SITE_URL } from "@/lib/constants";
 import { AdvisorAdminAlertEmail } from "@/emails/AdvisorAdminAlert";
 import { StudentNoticeEmail } from "@/emails/StudentNotice";
 import { sendReferrals, type SendResult } from "./referrals";
+import { agreementHash, recordFromReferral, studentRecord, validSignature } from "./agreement";
+import { renderAgreementPdf, renderStudentAgreementPdf } from "@/lib/pdf/AgreementPdf";
 import { storageAdmin, PASSPORT_BUCKET } from "./passport";
 import type { StudentProfile } from "./profile";
 
 // ---------------- Student: send profile to schools ----------------
 
-export async function sendToSchoolsAction(planId: string, slugs: string[], consent: boolean) {
-  if (!consent) return { ok: false, error: "consent" as const, results: [] as SendResult[] };
+export async function sendToSchoolsAction(planId: string, slugs: string[]) {
   const res = await sendReferrals(planId, slugs.slice(0, 3));
   revalidatePath(`/plan/${planId}`);
   return res;
+}
+
+// ---------------- Student: sign the representation agreement ----------------
+
+export async function signStudentAgreement(
+  planId: string,
+  form: { name?: string; relation?: "student" | "parent"; agree?: boolean; signature?: string },
+) {
+  const [plan] = await db.select().from(pilotPlans).where(eq(pilotPlans.id, planId)).limit(1);
+  if (!plan) return { ok: false, error: "not_found" };
+  if (plan.studentSignedAt) return { ok: true };
+  if (!form.agree || !form.name?.trim()) return { ok: false, error: "terms" };
+  if (!validSignature(form.signature)) return { ok: false, error: "signature" };
+  if (!plan.applicationId) return { ok: false, error: "not_registered" };
+  const [app] = await db.select().from(applications).where(eq(applications.id, plan.applicationId));
+
+  const h = await headers();
+  const ip = h.get("x-forwarded-for")?.split(",")[0]?.trim() ?? null;
+  const now = new Date().toISOString();
+  const signed = {
+    studentSignedAt: now,
+    studentSignedName: form.name.trim().slice(0, 120),
+    studentSignedRelation: form.relation === "parent" ? "parent" : "student",
+    studentSignedIp: ip,
+    studentSignaturePng: form.signature!,
+  };
+  const record = studentRecord({ ...plan, ...signed }, app?.referenceCode ?? "")!;
+  const hash = agreementHash(record);
+  await db.update(pilotPlans).set({ ...signed, studentAgreementHash: hash, updatedAt: now }).where(eq(pilotPlans.id, planId));
+
+  if (plan.applicationId) {
+    await db.insert(applicationEvents).values({
+      id: randomUUID(),
+      applicationId: plan.applicationId,
+      type: "agreement_signed",
+      message: `وقّع ${signed.studentSignedRelation === "parent" ? "ولي الأمر" : "الطالب"} اتفاقية التمثيل: ${signed.studentSignedName}`,
+      createdAt: now,
+    });
+  }
+
+  const profile = plan.profile as StudentProfile;
+  try {
+    const pdf = await renderStudentAgreementPdf(record, hash, form.signature!);
+    const ar = record.lang === "ar";
+    if (profile.email) {
+      await sendEmail({
+        to: profile.email,
+        cc: ADMIN_NOTIFICATION_EMAIL,
+        subject: ar ? `نسختك الموقّعة: اتفاقية تمثيل الطالب — ${record.referenceCode}` : `Your signed copy: Student Representation Agreement — ${record.referenceCode}`,
+        react: StudentNoticeEmail({
+          lang: record.lang,
+          title: ar ? "تم التوقيع ✍️" : "Signed ✍️",
+          body: ar
+            ? "مرفقة نسختك الموقّعة من اتفاقية التمثيل مع نينو. الخطوة التالية: اختر المدارس وأرسل ملفك الموثّق من صفحة خطتك."
+            : "Your signed copy of the representation agreement with Nino is attached. Next: choose your schools and send your verified profile from your plan page.",
+          ctaUrl: `${SITE_URL}/plan/${planId}`,
+          ctaLabel: ar ? "افتح خطتي" : "Open my plan",
+        }),
+        attachments: [{ filename: `Nino-Student-Agreement-${record.referenceCode}.pdf`, content: pdf }],
+      });
+    }
+  } catch (err) {
+    console.error("[agreement] student PDF/email failed:", err);
+  }
+
+  revalidatePath(`/plan/${planId}`);
+  return { ok: true };
 }
 
 // ---------------- School: respond to a referral ----------------
@@ -29,11 +97,16 @@ export async function sendToSchoolsAction(planId: string, slugs: string[], conse
 export async function respondToReferral(
   token: string,
   action: "accept" | "needs_info" | "decline",
-  form: { name?: string; note?: string; agree?: boolean },
+  form: { name?: string; role?: string; email?: string; note?: string; agree?: boolean; signature?: string },
 ) {
   const [ref] = await db.select().from(referrals).where(eq(referrals.token, token)).limit(1);
   if (!ref) return { ok: false, error: "not_found" };
-  if (action === "accept" && (!form.agree || !form.name?.trim())) return { ok: false, error: "terms" };
+  if (ref.termsAcceptedAt && action === "accept") return { ok: true };
+  if (action === "accept") {
+    if (!form.agree || !form.name?.trim() || !form.role?.trim()) return { ok: false, error: "terms" };
+    if (!form.email?.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) return { ok: false, error: "email" };
+    if (!validSignature(form.signature)) return { ok: false, error: "signature" };
+  }
 
   const h = await headers();
   const ip = h.get("x-forwarded-for")?.split(",")[0]?.trim() ?? null;
@@ -45,12 +118,59 @@ export async function respondToReferral(
     .set({
       status,
       schoolNote: form.note?.slice(0, 1000) || ref.schoolNote,
-      ...(action === "accept" ? { termsAcceptedAt: now, termsAcceptedBy: form.name!.trim().slice(0, 120), termsAcceptedIp: ip } : {}),
+      ...(action === "accept"
+        ? {
+            termsAcceptedAt: now,
+            termsAcceptedBy: form.name!.trim().slice(0, 120),
+            signerRole: form.role!.trim().slice(0, 120),
+            signerEmail: form.email!.trim().toLowerCase().slice(0, 200),
+            termsAcceptedIp: ip,
+            signaturePng: form.signature,
+          }
+        : {}),
       updatedAt: now,
     })
     .where(eq(referrals.id, ref.id));
 
   const [school] = await db.select().from(flightSchools).where(eq(flightSchools.id, ref.schoolId));
+
+  // Seal the signed agreement: fingerprint it, then send the signed PDF
+  // to the signer, the school's admissions inbox and Nino.
+  let agreementPdf: Buffer | null = null;
+  if (action === "accept") {
+    const [signedRef] = await db.select().from(referrals).where(eq(referrals.id, ref.id));
+    const record = recordFromReferral(signedRef, school?.nameEn || school?.nameAr || "School");
+    if (record) {
+      const hash = agreementHash(record);
+      await db.update(referrals).set({ agreementHash: hash }).where(eq(referrals.id, ref.id));
+      try {
+        agreementPdf = await renderAgreementPdf(record, hash, signedRef.signaturePng!);
+        const cc = [ADMIN_NOTIFICATION_EMAIL, school?.contactEmail].filter((x): x is string => Boolean(x) && x !== record.signerEmail);
+        await sendEmail({
+          to: record.signerEmail,
+          cc,
+          replyTo: ADMIN_NOTIFICATION_EMAIL,
+          subject: `Signed: Student Referral Agreement ${record.referenceCode} — ${record.schoolName}`,
+          react: AdvisorAdminAlertEmail({
+            lang: "en",
+            title: `Signed referral agreement ${record.referenceCode}`,
+            lines: [
+              ["School", record.schoolName],
+              ["Signed by", `${record.signerName}, ${record.signerRole}`],
+              ["Referral fee", `${record.commissionPct}% of first tuition payment`],
+              ["Fingerprint", hash.slice(0, 16)],
+            ],
+            ctaUrl: `${SITE_URL}/r/${token}`,
+            ctaLabel: "Student details",
+          }),
+          attachments: [{ filename: `Nino-Referral-Agreement-${record.referenceCode}.pdf`, content: agreementPdf }],
+        });
+      } catch (err) {
+        console.error("[agreement] PDF/email failed:", err);
+      }
+    }
+  }
+
   if (ref.applicationId) {
     await db.insert(applicationEvents).values({
       id: randomUUID(),

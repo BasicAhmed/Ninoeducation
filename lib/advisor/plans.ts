@@ -34,6 +34,8 @@ export type PlanView = {
   applicationId: string | null;
   sessionId: string | null;
   welcomeSentAt: string | null;
+  studentSignedAt: string | null;
+  studentSignedName: string | null;
   createdAt: string;
 };
 
@@ -126,6 +128,8 @@ export async function getPlan(id: string): Promise<PlanView | null> {
     applicationId: row.applicationId,
     sessionId: row.sessionId,
     welcomeSentAt: row.welcomeSentAt,
+    studentSignedAt: row.studentSignedAt,
+    studentSignedName: row.studentSignedName,
     createdAt: row.createdAt,
   };
 }

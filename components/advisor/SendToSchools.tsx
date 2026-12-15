@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { track } from "@vercel/analytics";
 import { Send } from "lucide-react";
 import { sendToSchoolsAction } from "@/lib/advisor/actions";
+import { StudentSign } from "./StudentSign";
 
 const STATUS = {
   ar: { sent: "أُرسل", pending_email: "قيد الإرسال", viewed: "شاهدته المدرسة", interested: "المدرسة مهتمة 🎉", needs_info: "المدرسة تحتاج معلومات", declined: "اعتذرت", enrolled: "مسجّل", paid: "مسجّل", invoiced: "مسجّل" },
@@ -15,7 +16,8 @@ const T = {
   ar: {
     title: "أرسل ملفك للمدارس",
     body: "اختر حتى 3 مدارس. نرسل لها ملفك الموثّق (بدون رقمك أو إيميلك)، وتتواصل معك المدرسة عبر نينو.",
-    consent: "أوافق أن ترسل نينو ملفي (الاسم الأول، الجنسية، العمر، الهدف، الميزانية، وحالة التوثيق) للمدارس المختارة.",
+    signed: (n: string) => `✍️ الاتفاقية موقّعة باسم ${n}`,
+    copy: "تحميل النسخة الموقّعة",
     send: "أرسل ملفي",
     notReady: "أكمل ملفك أولًا من المحادثة مع نينو.",
     done: "تم الإرسال! سنبلغك فور رد المدرسة.",
@@ -25,7 +27,8 @@ const T = {
   en: {
     title: "Send your profile to schools",
     body: "Pick up to 3 schools. We send them your verified profile (without your phone or email), and the school contacts you through Nino.",
-    consent: "I agree that Nino sends my profile (first name, nationality, age, goal, budget and verification status) to the selected schools.",
+    signed: (n: string) => `✍️ Agreement signed by ${n}`,
+    copy: "Download signed copy",
     send: "Send my profile",
     notReady: "Finish your profile in the chat with Nino first.",
     done: "Sent! We'll tell you as soon as a school responds.",
@@ -41,6 +44,9 @@ export function SendToSchools({
   schools,
   sent,
   schoolIds,
+  signedBy,
+  clauses,
+  studentName,
 }: {
   planId: string;
   lang: "ar" | "en";
@@ -48,12 +54,14 @@ export function SendToSchools({
   schools: { slug: string; name: string; emailOnFile: boolean }[];
   sent: { schoolId: string; status: string }[];
   schoolIds: Record<string, string>;
+  signedBy: string | null;
+  clauses: string[];
+  studentName: string;
 }) {
   const t = T[lang];
   const router = useRouter();
   const sentStatus = (slug: string) => sent.find((s) => s.schoolId === schoolIds[slug])?.status;
   const [picked, setPicked] = useState<string[]>(schools.filter((s) => !sentStatus(s.slug)).slice(0, 1).map((s) => s.slug));
-  const [consent, setConsent] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const unsent = schools.filter((s) => !sentStatus(s.slug));
@@ -84,19 +92,28 @@ export function SendToSchools({
         })}
       </ul>
 
-      {unsent.length > 0 &&
+      {signedBy ? (
+        <p className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-nino-cream px-4 py-2.5 text-sm">
+          <span>{t.signed(signedBy)}</span>
+          <a href={`/plan/${planId}/agreement`} className="text-nino-orange underline">
+            {t.copy}
+          </a>
+        </p>
+      ) : (
+        <div className="mt-6 border-t border-nino-line pt-6">
+          <StudentSign planId={planId} lang={lang} clauses={clauses} defaultName={studentName} />
+        </div>
+      )}
+
+      {signedBy && unsent.length > 0 &&
         (ready ? (
           <>
-            <label className="mt-4 flex items-start gap-3 text-sm">
-              <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} className="mt-1 h-4 w-4 accent-nino-orange" />
-              <span>{t.consent}</span>
-            </label>
             <button
               type="button"
-              disabled={pending || !consent || !picked.length}
+              disabled={pending || !picked.length}
               onClick={() =>
                 start(async () => {
-                  const res = await sendToSchoolsAction(planId, picked, consent);
+                  const res = await sendToSchoolsAction(planId, picked);
                   if (res.ok) {
                     track("referral_sent", { count: picked.length });
                     setMsg(t.done);

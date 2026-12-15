@@ -89,7 +89,7 @@ export async function GET(req: Request) {
       .from(studentDocuments)
       .where(and(eq(studentDocuments.planId, ref.planId), eq(studentDocuments.status, "verified")))
       .limit(1);
-    const facts = referralFacts(plan.profile, ref.referenceCode ?? "", readiness(plan.profile, await cheapestFit(plan.profile)).score, (doc?.checks as PassportChecks) ?? null);
+    const facts = referralFacts(plan.profile, ref.referenceCode ?? "", readiness(plan.profile, await cheapestFit(plan.profile)).score, (doc?.checks as PassportChecks) ?? null, plan.studentSignedAt);
     const res = await sendEmail({
       to: school.contactEmail,
       cc: ADMIN_NOTIFICATION_EMAIL,

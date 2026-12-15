@@ -3,7 +3,8 @@ import { notFound } from "next/navigation";
 import { eq } from "drizzle-orm";
 import { Check, Download, MessageCircle, Phone } from "lucide-react";
 import { db } from "@/db/client";
-import { referrals, studentDocuments } from "@/db/schema";
+import { applications, referrals, studentDocuments } from "@/db/schema";
+import { studentClauses } from "@/lib/advisor/agreement";
 import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
 import { getPlan } from "@/lib/advisor/plans";
@@ -26,7 +27,7 @@ const T = {
     shareText: (n: string, url: string) => `هذه خطة الطيار الخاصة بي من نينو إديوكيشن: المدارس المناسبة، التكلفة الكاملة والجدول الزمني ✈️\n${url}\n— ${n}`,
     call: "احجز مكالمة مجانية",
     journey: "رحلتك",
-    stages: ["الخطة جاهزة", "التسجيل", "توثيق الجواز", "إرسال للمدارس", "رد المدرسة", "التسجيل في المدرسة"],
+    stages: ["الخطة جاهزة", "التسجيل", "توثيق الجواز", "توقيع الاتفاقية", "إرسال للمدارس", "رد المدرسة", "التسجيل في المدرسة"],
     schools: "المدارس المناسبة لك",
     from: "من",
     months: "شهر",
@@ -57,7 +58,7 @@ const T = {
     shareText: (n: string, url: string) => `Here's my Pilot Plan from Nino Education: matched schools, full cost and timeline ✈️\n${url}\n— ${n}`,
     call: "Book a free call",
     journey: "Your journey",
-    stages: ["Plan ready", "Registered", "Passport verified", "Sent to schools", "School response", "Enrolled"],
+    stages: ["Plan ready", "Registered", "Passport verified", "Agreement signed", "Sent to schools", "School response", "Enrolled"],
     schools: "Schools that fit you",
     from: "From",
     months: "months",
@@ -91,10 +92,14 @@ export default async function PlanPage({ params }: { params: Promise<{ id: strin
   const ar = plan.lang === "ar";
   const url = `${SITE_URL}/plan/${plan.id}`;
 
-  const [docs, refs] = await Promise.all([
+  const [docs, refs, apps] = await Promise.all([
     db.select().from(studentDocuments).where(eq(studentDocuments.planId, id)),
     db.select().from(referrals).where(eq(referrals.planId, id)),
+    plan.applicationId
+      ? db.select({ referenceCode: applications.referenceCode }).from(applications).where(eq(applications.id, plan.applicationId))
+      : Promise.resolve([] as { referenceCode: string | null }[]),
   ]);
+  const referenceCode = apps[0]?.referenceCode ?? null;
   const passportStatus = plan.profile.passportVerified ? "verified" : docs.some((d) => d.status === "review") ? "review" : null;
   const ready = referralReady(plan.profile);
   const missingInfo = ready.missing.filter((m) => m !== "passportVerified");
@@ -103,6 +108,7 @@ export default async function PlanPage({ params }: { params: Promise<{ id: strin
     true,
     Boolean(plan.applicationId),
     passportStatus === "verified",
+    Boolean(plan.studentSignedAt),
     refs.length > 0,
     refs.some((r) => ["interested", "needs_info", "enrolled", "paid", "invoiced"].includes(r.status)),
     refs.some((r) => ["enrolled", "paid", "invoiced"].includes(r.status)),
@@ -141,7 +147,7 @@ export default async function PlanPage({ params }: { params: Promise<{ id: strin
           {/* Journey tracker */}
           <section>
             <h2 className="font-display text-2xl">{t.journey}</h2>
-            <ol className="mt-4 grid grid-cols-3 gap-2 sm:grid-cols-6">
+            <ol className="mt-4 grid grid-cols-4 gap-2 sm:grid-cols-7">
               {t.stages.map((s, i) => (
                 <li key={s} className={`rounded-xl p-3 text-center text-xs ${stageDone[i] ? "bg-nino-ink text-white" : "border border-nino-line bg-white text-nino-ink/50"}`}>
                   <span className={`mx-auto mb-1 flex h-6 w-6 items-center justify-center rounded-full ${stageDone[i] ? "bg-nino-orange" : "bg-nino-cream"}`}>
@@ -178,6 +184,9 @@ export default async function PlanPage({ params }: { params: Promise<{ id: strin
               schools={plan.schools.map((s) => ({ slug: s.slug, name: ar ? s.nameAr : s.name, emailOnFile: Boolean(s.contactEmail) }))}
               sent={refs.map((r) => ({ schoolId: r.schoolId, status: r.status }))}
               schoolIds={Object.fromEntries(plan.schools.map((s) => [s.slug, s.id]))}
+              signedBy={plan.studentSignedName}
+              studentName={plan.studentName}
+              clauses={studentClauses(plan.lang, { name: plan.studentName, referenceCode: referenceCode ?? "" })}
             />
           )}
 

@@ -353,3 +353,15 @@ ALTER TABLE "flight_schools" ADD COLUMN "contact_email" text;
 -- Private bucket for passport images (never public; the app reads it
 -- with the service role key and shows admins 2-minute signed links).
 INSERT INTO storage.buckets (id, name, public) VALUES ('passports', 'passports', false) ON CONFLICT (id) DO NOTHING;
+
+-- Digital signatures: student representation agreement + school referral agreement
+ALTER TABLE "pilot_plans" ADD COLUMN "student_signed_at" text;
+ALTER TABLE "pilot_plans" ADD COLUMN "student_signed_name" text;
+ALTER TABLE "pilot_plans" ADD COLUMN "student_signed_relation" text;
+ALTER TABLE "pilot_plans" ADD COLUMN "student_signed_ip" text;
+ALTER TABLE "pilot_plans" ADD COLUMN "student_signature_png" text;
+ALTER TABLE "pilot_plans" ADD COLUMN "student_agreement_hash" text;
+ALTER TABLE "referrals" ADD COLUMN "signer_role" text;
+ALTER TABLE "referrals" ADD COLUMN "signer_email" text;
+ALTER TABLE "referrals" ADD COLUMN "signature_png" text;
+ALTER TABLE "referrals" ADD COLUMN "agreement_hash" text;

@@ -285,6 +285,13 @@ export const pilotPlans = pgTable("pilot_plans", {
   schools: jsonb("schools").notNull().default([]), // [{ slug, reason }]
   summary: text("summary"),
   nextSteps: jsonb("next_steps").notNull().default([]),
+  // The student's (or parent's) signed representation agreement.
+  studentSignedAt: text("student_signed_at"),
+  studentSignedName: text("student_signed_name"),
+  studentSignedRelation: text("student_signed_relation"), // student | parent
+  studentSignedIp: text("student_signed_ip"),
+  studentSignaturePng: text("student_signature_png"),
+  studentAgreementHash: text("student_agreement_hash"),
   welcomeSentAt: text("welcome_sent_at"),
   remindersSent: integer("reminders_sent").notNull().default(0),
   createdAt: text("created_at").notNull(),
@@ -323,6 +330,13 @@ export const referrals = pgTable("referrals", {
   termsAcceptedAt: text("terms_accepted_at"),
   termsAcceptedBy: text("terms_accepted_by"),
   termsAcceptedIp: text("terms_accepted_ip"),
+  // Digital signature on the referral agreement: drawn signature (PNG
+  // data URL), signer details, and a SHA-256 fingerprint of exactly
+  // what was signed so the signed PDF can be proven unaltered later.
+  signerRole: text("signer_role"),
+  signerEmail: text("signer_email"),
+  signaturePng: text("signature_png"),
+  agreementHash: text("agreement_hash"),
   viewedAt: text("viewed_at"),
   firstTuitionUsd: integer("first_tuition_usd"),
   commissionUsd: integer("commission_usd"),

@@ -8,14 +8,16 @@ export function AdvisorAdminAlertEmail({
   lines,
   ctaUrl,
   ctaLabel,
+  lang = "ar",
 }: {
+  lang?: "ar" | "en";
   title: string;
   lines: [string, string][];
   ctaUrl?: string;
   ctaLabel?: string;
 }) {
   return (
-    <EmailLayout lang="ar" previewText={title} footerNote="تنبيه من نظام نينو الذكي">
+    <EmailLayout lang={lang} previewText={title} footerNote={lang === "ar" ? "تنبيه من نظام نينو الذكي" : "Nino Education · ninoeducation.com"}>
       <Text style={{ fontSize: "18px", fontWeight: 700, color: COLORS.ink, margin: "0 0 14px" }}>{title}</Text>
       {lines.map(([k, v]) => (
         <Text key={k} style={{ fontSize: "13px", color: COLORS.ink, margin: "0 0 6px", lineHeight: "1.6" }}>

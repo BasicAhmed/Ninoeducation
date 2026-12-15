@@ -8,6 +8,7 @@ import { referralFacts } from "@/lib/advisor/referrals";
 import { cheapestFit } from "@/lib/advisor/matching";
 import type { PassportChecks } from "@/lib/advisor/passport";
 import { ReferralResponse } from "@/components/advisor/ReferralResponse";
+import { agreementClauses } from "@/lib/advisor/agreement";
 import { WHATSAPP_NUMBER } from "@/lib/constants";
 
 // A school's private page for one referral. English only. Contact
@@ -33,7 +34,7 @@ export default async function ReferralPage({ params }: { params: Promise<{ token
   const plan = await getPlan(ref.planId);
   if (!plan || !school) notFound();
   const [doc] = await db.select().from(studentDocuments).where(eq(studentDocuments.planId, ref.planId)).limit(1);
-  const facts = referralFacts(plan.profile, ref.referenceCode ?? "", readiness(plan.profile, await cheapestFit(plan.profile)).score, (doc?.checks as PassportChecks) ?? null);
+  const facts = referralFacts(plan.profile, ref.referenceCode ?? "", readiness(plan.profile, await cheapestFit(plan.profile)).score, (doc?.checks as PassportChecks) ?? null, plan.studentSignedAt);
 
   const accepted = Boolean(ref.termsAcceptedAt);
   const [app] = accepted && ref.applicationId ? await db.select().from(applications).where(eq(applications.id, ref.applicationId)) : [];
@@ -52,6 +53,7 @@ export default async function ReferralPage({ params }: { params: Promise<{ token
     ["Wants to start", facts.start],
     ["Needs accommodation", facts.accommodation],
     ["Passport", facts.passportVerified ? `Verified by Nino ✓${facts.passportValidUntil ? ` · valid until ${facts.passportValidUntil}` : ""}` : "Not verified"],
+    ["Student agreement", facts.studentSignedAt ? `Signed with Nino ✓ (${facts.studentSignedAt.slice(0, 10)})` : "—"],
     ["Nino readiness score", `${facts.readiness}/100`],
   ];
 
@@ -73,21 +75,19 @@ export default async function ReferralPage({ params }: { params: Promise<{ token
           ))}
         </dl>
 
-        <section className="mt-6 rounded-2xl bg-white p-5 text-sm leading-relaxed">
-          <h2 className="font-semibold">Referral terms</h2>
-          <p className="mt-2 text-nino-ink/75">
-            Referral fee for this student: <strong className="text-nino-orange">{ref.commissionPct}% of the first tuition payment</strong> (excluding
-            any registration or application deposit), payable to Nino Education within 30 days of that payment. The fee applies if this student
-            enrols at your school within 24 months of this referral ({facts.referenceCode}), whether they contact you through Nino or directly.
-            No fee is due if the student does not enrol.
+        {!accepted && (
+          <p className="mt-6 rounded-2xl bg-white p-5 text-sm">
+            Referral fee for this student: <strong className="text-nino-orange">{ref.commissionPct}% of the first tuition payment</strong> (not the
+            deposit), only if they enrol. Sign the agreement below to see their contact details.
           </p>
-        </section>
+        )}
 
         {accepted && app ? (
           <section className="mt-6 rounded-2xl bg-nino-ink p-6 text-white">
             <h2 className="font-display text-xl">Student contact</h2>
             <p className="mt-1 text-sm text-white/60">
-              Terms accepted by {ref.termsAcceptedBy} on {new Date(ref.termsAcceptedAt!).toUTCString()}.
+              Agreement signed by {ref.termsAcceptedBy}
+              {ref.signerRole ? `, ${ref.signerRole}` : ""} on {new Date(ref.termsAcceptedAt!).toUTCString()}.
             </p>
             <dl className="mt-4 space-y-2 text-sm">
               <div className="flex justify-between gap-4">
@@ -107,12 +107,22 @@ export default async function ReferralPage({ params }: { params: Promise<{ token
                 </dd>
               </div>
             </dl>
+            <div className="mt-5 flex flex-wrap items-center gap-3">
+              {ref.signaturePng && (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={ref.signaturePng} alt="Signature" className="h-14 rounded-lg bg-white px-2" />
+              )}
+              <a href={`/r/${token}/agreement`} className="rounded-full bg-nino-orange px-5 py-2.5 text-sm font-medium">
+                Download signed agreement (PDF)
+              </a>
+            </div>
+            {ref.agreementHash && <p className="mt-3 break-all font-mono text-[10px] text-white/40">SHA-256 {ref.agreementHash}</p>}
             <p className="mt-4 text-xs text-white/60">
               Please quote {facts.referenceCode} in all communication. Questions: WhatsApp +{WHATSAPP_NUMBER}.
             </p>
           </section>
         ) : (
-          <ReferralResponse token={token} status={ref.status} />
+          <ReferralResponse token={token} status={ref.status} clauses={agreementClauses({ schoolName: school.nameEn || school.nameAr, referenceCode: facts.referenceCode, commissionPct: ref.commissionPct })} />
         )}
       </div>
     </main>

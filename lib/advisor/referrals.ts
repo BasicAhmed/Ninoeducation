@@ -25,7 +25,13 @@ const FUNDING: Record<string, string> = { self: "Self-funded", family: "Family-f
 const ENGLISH: Record<string, string> = { basic: "Basic", good: "Good", fluent: "Fluent" };
 const MEDICAL: Record<string, string> = { none: "No known issues", glasses: "Wears glasses", concern: "Has a concern to check", unknown: "Not yet assessed" };
 
-export function referralFacts(p: StudentProfile, referenceCode: string, score: number, passport: PassportChecks | null): ReferralFacts {
+export function referralFacts(
+  p: StudentProfile,
+  referenceCode: string,
+  score: number,
+  passport: PassportChecks | null,
+  studentSignedAt: string | null = null,
+): ReferralFacts {
   const country = COUNTRIES.find((c) => c.code === p.country);
   return {
     referenceCode,
@@ -43,6 +49,7 @@ export function referralFacts(p: StudentProfile, referenceCode: string, score: n
     readiness: score,
     passportVerified: Boolean(p.passportVerified),
     passportValidUntil: passport?.expiryDate ?? null,
+    studentSignedAt,
   };
 }
 
@@ -55,6 +62,7 @@ export async function sendReferrals(planId: string, slugs: string[]): Promise<{ 
   const ready = referralReady(plan.profile);
   if (!ready.ok) return { ok: false, error: "not_ready", results: [] };
   if (!plan.applicationId) return { ok: false, error: "not_registered", results: [] };
+  if (!plan.studentSignedAt) return { ok: false, error: "not_signed", results: [] };
 
   const [app] = await db.select().from(applications).where(eq(applications.id, plan.applicationId));
   if (!app?.referenceCode) return { ok: false, error: "not_registered", results: [] };
@@ -69,7 +77,7 @@ export async function sendReferrals(planId: string, slugs: string[]): Promise<{ 
   const { score } = readiness(plan.profile, await cheapestFit(plan.profile));
   const chosen = plan.schools.filter((s) => slugs.includes(s.slug)).slice(0, 3);
   const schools = chosen.length ? await db.select().from(flightSchools).where(inArray(flightSchools.slug, chosen.map((c) => c.slug))) : [];
-  const facts = referralFacts(plan.profile, app.referenceCode, score, passport);
+  const facts = referralFacts(plan.profile, app.referenceCode, score, passport, plan.studentSignedAt);
   const results: SendResult[] = [];
   const now = new Date().toISOString();
 
