@@ -11,7 +11,7 @@ const T = {
     body: "ارفع صورة واضحة لصفحة البيانات (التي فيها صورتك والسطرين في الأسفل). نتحقق منها تلقائيًا خلال دقيقة، ثم نرسل ملفك الموثّق للمدارس.",
     tips: ["صوّر الصفحة كاملة على سطح مستوٍ", "إضاءة جيدة بدون انعكاس", "السطران في أسفل الصفحة واضحان"],
     consent: "أوافق أن تحتفظ نينو إديوكيشن بصورة جوازي بشكل خاص لأغراض القبول والتأشيرة فقط، ولن تُرسل الصورة لأي مدرسة.",
-    choose: "اختر صورة الجواز",
+    choose: "صوّر الجواز أو اختر صورة",
     checking: "نتحقق من الجواز…",
     verified: "تم توثيق جوازك ✓",
     verifiedBody: "يمكنك الآن إرسال ملفك للمدارس.",
@@ -20,6 +20,7 @@ const T = {
     errors: {
       not_passport: "هذه الصورة لا تبدو صفحة بيانات جواز سفر. جرّب صورة لصفحة البيانات.",
       expired: "جواز السفر منتهي. تحتاج جوازًا ساريًا للتقديم.",
+      name_mismatch: "الاسم في الجواز لا يطابق اسم المتقدم. يجب أن يكون الجواز للشخص نفسه الذي سجّل. إذا كان اسمك مكتوبًا بشكل مختلف، صحّحه في المحادثة مع نينو.",
       consent: "يرجى الموافقة أولًا.",
       type: "الصيغة غير مدعومة. استخدم صورة JPG أو PNG.",
       size: "الصورة كبيرة جدًا.",
@@ -32,7 +33,7 @@ const T = {
     body: "Upload a clear photo of the data page (the one with your photo and the two lines at the bottom). We check it automatically in about a minute, then send your verified profile to schools.",
     tips: ["Photograph the whole page on a flat surface", "Good light, no glare", "The two bottom lines must be readable"],
     consent: "I agree that Nino Education stores my passport image privately, for admission and visa purposes only. The image is never sent to schools.",
-    choose: "Choose passport photo",
+    choose: "Take or choose a passport photo",
     checking: "Checking your passport…",
     verified: "Passport verified ✓",
     verifiedBody: "You can now send your profile to schools.",
@@ -41,6 +42,7 @@ const T = {
     errors: {
       not_passport: "This doesn't look like a passport data page. Try a photo of the data page.",
       expired: "This passport has expired. You need a valid passport to apply.",
+      name_mismatch: "The name on the passport doesn't match the applicant's name. The passport must belong to the person who registered. If your name was typed differently, correct it in the chat with Nino.",
       consent: "Please agree first.",
       type: "Unsupported format. Use a JPG or PNG photo.",
       size: "The image is too large.",
@@ -82,6 +84,7 @@ export function PassportUpload({
   const [consent, setConsent] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [detail, setDetail] = useState<string | null>(null);
   const [warn, setWarn] = useState(false);
   const [state, setState] = useState(status);
 
@@ -109,6 +112,7 @@ export function PassportUpload({
     if (!consent) return setError("consent");
     setBusy(true);
     setError(null);
+    setDetail(null);
     try {
       const blob = await compress(file);
       const fd = new FormData();
@@ -116,9 +120,15 @@ export function PassportUpload({
       fd.append("consent", "yes");
       const res = await fetch(`/api/plan/${planId}/passport`, { method: "POST", body: fd });
       const j = await res.json();
-      if (!res.ok) throw new Error(j.error || "default");
+      if (!res.ok) {
+        setDetail(j.detail || null);
+        throw new Error(j.error || "default");
+      }
       track("passport_upload", { status: j.status });
-      if (j.status === "rejected") setError(j.reason);
+      if (j.status === "rejected") {
+        setError(j.reason);
+        setDetail(j.reason === "name_mismatch" && j.nameOnPassport ? `Passport: ${j.nameOnPassport}` : null);
+      }
       else {
         setWarn(j.validSixMonths === false);
         setState(j.status);
@@ -148,8 +158,7 @@ export function PassportUpload({
       <input
         ref={input}
         type="file"
-        accept="image/jpeg,image/png,image/webp"
-        capture="environment"
+        accept="image/*"
         className="hidden"
         onChange={(e) => e.target.files?.[0] && upload(e.target.files[0])}
       />
@@ -163,6 +172,11 @@ export function PassportUpload({
         {busy ? t.checking : t.choose}
       </button>
       {error && <p className="mt-3 text-sm text-red-600">{t.errors[error] ?? t.errors.default}</p>}
+      {error && detail && (
+        <p dir="ltr" className="mt-1 text-[11px] text-red-600/60">
+          {detail}
+        </p>
+      )}
     </section>
   );
 }

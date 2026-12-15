@@ -41,8 +41,8 @@ function copy(lang: "ar" | "en", ev: JourneyEvent, first: string, x: { school?: 
       ? { subject: "استلمنا جوازك — قيد المراجعة", title: "جوازك قيد المراجعة", body: "استلمنا صورة جوازك وسيراجعها فريقنا يدويًا خلال 24 ساعة. سنبلغك فور الانتهاء.", cta: open }
       : { subject: "We received your passport — under review", title: "Passport under review", body: "We received your passport and our team will review it by hand within 24 hours. We'll let you know as soon as it's done.", cta: open },
     passport_rejected: ar
-      ? { subject: "نحتاج صورة جواز أوضح", title: "لم نتمكن من التحقق", body: "الصورة المرفوعة لا تبدو صفحة بيانات جواز سفر ساري. ارفع صورة واضحة لصفحة البيانات كاملة (التي فيها صورتك والسطران في الأسفل).", cta: open }
-      : { subject: "We need a clearer passport photo", title: "We couldn't verify it", body: "The photo doesn't look like the data page of a valid passport. Upload a clear photo of the whole data page (with your photo and the two lines at the bottom).", cta: open },
+      ? { subject: "نحتاج صورة جواز أوضح", title: "لم نتمكن من التحقق", body: "لم نتمكن من قبول صورة الجواز: إما أنها ليست صفحة بيانات جواز ساري، أو أن الاسم فيه لا يطابق اسم المتقدم. ارفع صورة واضحة لصفحة البيانات لجوازك أنت.", cta: open }
+      : { subject: "We need a clearer passport photo", title: "We couldn't verify it", body: "We couldn't accept the passport photo: either it isn't the data page of a valid passport, or the name doesn't match the applicant. Upload a clear photo of the data page of your own passport.", cta: open },
     agreement_signed: ar
       ? { subject: "✍️ تم توقيع اتفاقيتك", title: "تم التوقيع!", body: "مرفقة نسختك الموقّعة. الخطوة الأخيرة: اختر المدارس من صفحة خطتك ونرسل لها ملفك الموثّق فورًا.", cta: open }
       : { subject: "✍️ Your agreement is signed", title: "Signed!", body: "Your signed copy is attached. Last step: choose your schools on your plan page and we'll send them your verified profile straight away.", cta: open },

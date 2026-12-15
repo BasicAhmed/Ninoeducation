@@ -19,6 +19,7 @@ export type PassportChecks = {
   mrzFound: boolean;
   mrzChecksums: { document: boolean; birth: boolean; expiry: boolean; composite: boolean } | null;
   nameMatches: boolean | null;
+  nameOnPassport: string | null;
   notExpired: boolean | null;
   validSixMonths: boolean | null;
   nationality: string | null;
@@ -104,52 +105,65 @@ function namesOverlap(typed: string, passport: string) {
 
 // ---------------- Vision ----------------
 
-const READ_TOOL: Anthropic.Tool = {
-  name: "report_document",
-  description: "Report what the image shows.",
-  input_schema: {
-    type: "object",
-    properties: {
-      is_passport_data_page: { type: "boolean", description: "True only if this is the photo/data page of a passport (not an ID card, visa, screenshot of a template or sample)." },
-      photo_present: { type: "boolean", description: "A holder portrait is visible on the page." },
-      tampering_signs: { type: "boolean", description: "Visible signs of digital editing, pasted text, mismatched fonts, the word SPECIMEN/SAMPLE, or a photo of a screen." },
-      mrz_line1: { type: "string", description: "First MRZ line exactly as printed, 44 characters, using < for fillers. Empty if not readable." },
-      mrz_line2: { type: "string", description: "Second MRZ line exactly as printed, 44 characters. Empty if not readable." },
-      notes: { type: "string", description: "One short sentence on image quality or concerns." },
-    },
-    required: ["is_passport_data_page", "photo_present", "tampering_signs", "mrz_line1", "mrz_line2", "notes"],
-  },
+type VisionReport = {
+  is_passport_data_page?: boolean;
+  photo_present?: boolean;
+  tampering_signs?: boolean;
+  mrz_line1?: string;
+  mrz_line2?: string;
+  full_name_on_passport?: string;
+  name_matches_applicant?: "yes" | "no" | "unsure";
+  notes?: string;
 };
+
+/** Pull the first JSON object out of the model's reply. */
+function parseReport(text: string): VisionReport {
+  const s = text.indexOf("{");
+  const e = text.lastIndexOf("}");
+  if (s < 0 || e <= s) return {};
+  try {
+    return JSON.parse(text.slice(s, e + 1));
+  } catch {
+    return {};
+  }
+}
 
 export async function verifyPassport(image: Buffer, mediaType: "image/jpeg" | "image/png" | "image/webp", studentName: string): Promise<PassportResult> {
   const client = new Anthropic();
+  // Plain JSON reply (no tools, no thinking settings): the most widely
+  // compatible way to call the model for a one-shot read.
   const msg = await client.messages.create({
     model: process.env.ADVISOR_MODEL || "claude-sonnet-5-5",
-    max_tokens: 600,
-    // No up-front thinking (this model rejects "disabled").
-    thinking: { type: "between_tools" } as unknown as Anthropic.ThinkingConfigParam,
-    tools: [READ_TOOL],
-    tool_choice: { type: "tool", name: "report_document" },
+    max_tokens: 700,
     messages: [
       {
         role: "user",
         content: [
           { type: "image", source: { type: "base64", media_type: mediaType, data: image.toString("base64") } },
-          { type: "text", text: "This image was uploaded by a student as their passport for a flight school application. Inspect it and report. Transcribe the MRZ exactly; do not correct or guess characters." },
+          {
+            type: "text",
+            text: `A student uploaded this photo as their passport for a flight school application. The applicant's name is: "${studentName.replace(/"/g, "")}".
+
+Reply with ONLY a JSON object, no other text:
+{
+  "is_passport_data_page": true/false — true only for the photo/data page of a real passport (not an ID card, visa, sample or template),
+  "photo_present": true/false — a holder portrait is visible,
+  "tampering_signs": true/false — visible digital editing, pasted text, mismatched fonts, the word SPECIMEN/SAMPLE, or a photo of a screen,
+  "mrz_line1": first machine-readable line exactly as printed (44 characters, < as filler), "" if unreadable,
+  "mrz_line2": second machine-readable line exactly as printed (44 characters), "" if unreadable,
+  "full_name_on_passport": the holder's full name as printed (Latin letters),
+  "name_matches_applicant": "yes" if the passport holder is clearly the same person as the applicant name (allow different transliterations of Arabic names, missing middle names and different word order), "no" if it is clearly a different person, "unsure" otherwise,
+  "notes": one short sentence on image quality or concerns
+}
+Transcribe the machine-readable lines exactly; do not correct or guess characters.`,
+          },
         ],
       },
     ],
   });
 
-  const block = msg.content.find((b) => b.type === "tool_use");
-  const r = (block && block.type === "tool_use" ? block.input : {}) as {
-    is_passport_data_page?: boolean;
-    photo_present?: boolean;
-    tampering_signs?: boolean;
-    mrz_line1?: string;
-    mrz_line2?: string;
-    notes?: string;
-  };
+  const textOut = msg.content.map((b) => (b.type === "text" ? b.text : "")).join("");
+  const r = parseReport(textOut);
 
   const mrz = r.mrz_line1 && r.mrz_line2 ? parseMrz(r.mrz_line1, r.mrz_line2) : null;
   const today = new Date().toISOString().slice(0, 10);
@@ -161,7 +175,15 @@ export async function verifyPassport(image: Buffer, mediaType: "image/jpeg" | "i
     tamperingSigns: Boolean(r.tampering_signs),
     mrzFound: Boolean(mrz),
     mrzChecksums: mrz?.checksums ?? null,
-    nameMatches: mrz ? namesOverlap(studentName, `${mrz.surname} ${mrz.givenNames}`) : null,
+    // Letter-for-letter check when the applicant typed a Latin name,
+    // otherwise the model's judgement (Arabic ↔ Latin transliteration).
+    nameMatches: (() => {
+      const latin = mrz ? namesOverlap(studentName, `${mrz.surname} ${mrz.givenNames}`) : null;
+      if (latin === true || r.name_matches_applicant === "yes") return true;
+      if (latin === false || r.name_matches_applicant === "no") return false;
+      return null;
+    })(),
+    nameOnPassport: r.full_name_on_passport ? String(r.full_name_on_passport).slice(0, 120) : mrz ? `${mrz.givenNames} ${mrz.surname}`.trim() : null,
     notExpired: mrz?.expiryDate ? mrz.expiryDate > today : null,
     validSixMonths: mrz?.expiryDate ? mrz.expiryDate > sixMonths : null,
     nationality: mrz?.nationality ?? null,
@@ -178,10 +200,11 @@ export async function verifyPassport(image: Buffer, mediaType: "image/jpeg" | "i
 
   if (!checks.isPassportPage) return { status: "rejected", reason: "not_passport", checks };
   if (checks.notExpired === false) return { status: "rejected", reason: "expired", checks };
+  // The passport must belong to the person applying.
+  if (checks.nameMatches === false) return { status: "rejected", reason: "name_mismatch", checks };
   if (checks.tamperingSigns) return { status: "review", reason: "tampering_suspected", checks };
   if (!mrz) return { status: "review", reason: "mrz_unreadable", checks };
   if (!allSums) return { status: "review", reason: "mrz_checksum_failed", checks };
-  if (checks.nameMatches === false) return { status: "review", reason: "name_mismatch", checks };
   if (!checks.photoPresent) return { status: "review", reason: "no_photo", checks };
   return { status: "verified", reason: "ok", checks };
 }

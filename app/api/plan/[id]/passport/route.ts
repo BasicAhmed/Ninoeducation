@@ -15,7 +15,7 @@ export const runtime = "nodejs";
 export const maxDuration = 60;
 
 const TYPES = ["image/jpeg", "image/png", "image/webp"] as const;
-const MAX_ATTEMPTS = 5;
+const MAX_ATTEMPTS = 8;
 
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -45,7 +45,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     result = await verifyPassport(buf, type, plan.studentName);
   } catch (err) {
     console.error("[passport] verify failed:", err);
-    return Response.json({ error: "verify_failed" }, { status: 502 });
+    const detail = (err as { error?: { error?: { message?: string } } }).error?.error?.message ?? (err as Error).message ?? "";
+    return Response.json({ error: "verify_failed", detail: String(detail).slice(0, 160) }, { status: 502 });
   }
 
   // Keep the image privately for the team (visa help, manual review).
@@ -106,6 +107,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   return Response.json({
     status: result.status,
     reason: result.reason,
+    nameOnPassport: result.checks.nameOnPassport,
     expiry: result.checks.expiryDate,
     validSixMonths: result.checks.validSixMonths,
   });
