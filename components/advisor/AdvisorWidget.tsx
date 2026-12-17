@@ -17,7 +17,10 @@ const COPY = {
     title: "نينو — مستشارك الذكي",
     subtitle: "يرد فورًا · مجاني",
     hello:
-      "أهلًا! أنا نينو، مستشارك لدراسة الطيران في جنوب أفريقيا ✈️\n\nأقدر أقول لك كم تكلفك الرخصة، أي مدرسة تناسب ميزانيتك، وأجهز لك **خطة طيار مخصصة** مجانًا. من وين تحب نبدأ؟",
+      "أنا نينو، مستشارك لدراسة الطيران في جنوب أفريقيا ✈️\n\nاسألني أي شيء: كم تكلف الرخصة فعلًا، أي مدرسة تناسب ميزانيتك، أو من وين تبدأ. وإذا حبيت، أجهز لك **خطة طيار** مجانية خلال دقيقتين.",
+    typing: "نينو يكتب…",
+    seen: "شوهد",
+    online: "متصل الآن",
     chips: ["كم تكلفة دراسة الطيران؟", "أي مدرسة تناسبني؟", "هل تنطبق علي الشروط؟", "كم راتب الطيار؟"],
     placeholder: "اكتب سؤالك…",
     planReady: "خطة الطيار جاهزة",
@@ -39,7 +42,10 @@ const COPY = {
     title: "Nino — your AI advisor",
     subtitle: "Instant replies · Free",
     hello:
-      "Hi! I'm Nino, your advisor for pilot training in South Africa ✈️\n\nI can tell you what a licence really costs, which school fits your budget, and build you a free **personal Pilot Plan**. Where would you like to start?",
+      "I'm Nino, your pilot training advisor for South Africa ✈️\n\nAsk me anything: what a licence really costs, which school fits your budget, or where to even start. If you like, I'll put together a free **Pilot Plan** for you in two minutes.",
+    typing: "Nino is typing…",
+    seen: "Seen",
+    online: "Online now",
     chips: ["How much does pilot training cost?", "Which school fits me?", "Do I meet the requirements?", "How much do pilots earn?"],
     placeholder: "Type your question…",
     planReady: "Your Pilot Plan is ready",
@@ -114,6 +120,48 @@ function Rich({ text }: { text: string }) {
   );
 }
 
+/**
+ * Nino writes like a person: several short bubbles (separated by a line
+ * with ~~) and, sometimes, quick replies on a last line [[chips: a | b]].
+ * Works on partial text while it is still being typed.
+ */
+function splitReply(text: string) {
+  let body = text;
+  let chips: string[] = [];
+  const m = body.match(/\[\[chips:([^\]]*)\]\]/);
+  if (m) {
+    chips = m[1].split("|").map((c) => c.trim()).filter(Boolean).slice(0, 4);
+    body = body.replace(m[0], "");
+  }
+  // Hide a quick-reply tag that's still arriving.
+  const open = body.lastIndexOf("[[");
+  if (open >= 0 && !body.includes("]]", open)) body = body.slice(0, open);
+  const bubbles = body
+    .split(/\n?\s*~~\s*\n?/)
+    .map((b) => b.trim())
+    .filter(Boolean);
+  return { bubbles, chips };
+}
+
+function Typing({ label }: { label: string }) {
+  return (
+    <div className="flex items-center gap-2">
+      <span className="inline-flex gap-1 rounded-2xl rounded-ss-md bg-white px-4 py-3.5 shadow-sm">
+        {[0, 1, 2].map((d) => (
+          <span key={d} className="h-2 w-2 animate-bounce rounded-full bg-nino-ink/30" style={{ animationDelay: `${d * 120}ms` }} />
+        ))}
+      </span>
+      <span className="text-xs text-nino-ink/45">{label}</span>
+    </div>
+  );
+}
+
+function greeting(lang: Lang) {
+  const h = new Date().getHours();
+  if (lang === "ar") return h < 12 ? "صباح الخير! ☀️" : h < 18 ? "أهلًا وسهلًا!" : "مساء الخير! 🌙";
+  return h < 12 ? "Good morning! ☀️" : h < 18 ? "Hey there!" : "Good evening! 🌙";
+}
+
 export function AdvisorWidget({ lang }: { lang: Lang }) {
   const t = COPY[lang];
   const pathname = usePathname();
@@ -129,6 +177,12 @@ export function AdvisorWidget({ lang }: { lang: Lang }) {
   const [messages, setMessages] = useState<Msg[]>(() => (typeof window === "undefined" ? [] : load().messages));
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
+  // Natural typing: the reply is revealed at a human pace, with a short
+  // "reading" pause first and a beat between bubbles.
+  const [shown, setShown] = useState<number | null>(null);
+  const startRef = useRef(0);
+  const pauseRef = useRef(0);
+  const liveRef = useRef<{ text: string; busy: boolean }>({ text: "", busy: false });
   const [error, setError] = useState<string | null>(null);
   const [errDetail, setErrDetail] = useState<string | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
@@ -177,8 +231,8 @@ export function AdvisorWidget({ lang }: { lang: Lang }) {
   // (scrollIntoView would also scroll the page behind on iPhone.)
   useEffect(() => {
     const el = scrollRef.current;
-    if (el) el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
-  }, [messages, busy, open]);
+    if (el) el.scrollTo({ top: el.scrollHeight, behavior: shown === null ? "smooth" : "auto" });
+  }, [messages, busy, open, shown]);
 
   // Freeze the page behind the panel. iOS ignores overflow:hidden on the
   // body, so pin the body in place and restore the scroll position after.
@@ -219,6 +273,9 @@ export function AdvisorWidget({ lang }: { lang: Lang }) {
       setErrDetail(null);
       setInput("");
       setBusy(true);
+      startRef.current = Date.now();
+      pauseRef.current = 0;
+      setShown(0);
       setMessages((m) => [...m, { role: "user", text: msg }, { role: "assistant", text: "" }]);
       track("advisor_message", { page: pathname ?? "" });
 
@@ -281,6 +338,35 @@ export function AdvisorWidget({ lang }: { lang: Lang }) {
   useEffect(() => {
     sendRef.current = send;
   }, [send]);
+
+  useEffect(() => {
+    const last = messages[messages.length - 1];
+    liveRef.current = { text: last?.role === "assistant" ? last.text : "", busy };
+  }, [messages, busy]);
+
+  useEffect(() => {
+    if (shown === null) return;
+    let raf = 0;
+    const tick = () => {
+      const { text, busy: streaming } = liveRef.current;
+      const now = Date.now();
+      setShown((prev) => {
+        if (prev === null) return null;
+        if (now - startRef.current < 650 || now < pauseRef.current) return prev;
+        if (prev >= text.length) return streaming ? prev : null;
+        let next = prev + Math.max(1, Math.min(7, Math.ceil((text.length - prev) / 14)));
+        const sep = text.indexOf("~~", prev);
+        if (sep >= 0 && sep < next) {
+          next = sep + 2;
+          pauseRef.current = now + 700; // a beat before the next bubble
+        }
+        return next;
+      });
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [shown === null]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (pathname?.startsWith("/admin") || pathname?.startsWith("/r/") || pathname?.startsWith("/s/")) return null;
 
@@ -352,7 +438,9 @@ export function AdvisorWidget({ lang }: { lang: Lang }) {
             </span>
             <div className="flex-1">
               <p className="text-sm font-semibold">{t.title}</p>
-              <p className="text-xs text-white/60">{t.subtitle}</p>
+              <p className="flex items-center gap-1.5 text-xs text-white/60">
+                <span className="h-1.5 w-1.5 rounded-full bg-green-400" /> {busy ? t.typing : t.online}
+              </p>
             </div>
             <button type="button" onClick={closePanel} aria-label="Close" className="rounded-full p-2 hover:bg-white/10">
               <X size={20} />
@@ -366,7 +454,7 @@ export function AdvisorWidget({ lang }: { lang: Lang }) {
             style={{ opacity: phase === "open" ? 1 : 0, transform: phase === "open" ? "none" : "translateY(16px)", transitionDelay: phase === "open" ? "260ms" : "0ms" }}
           >
             <div className="max-w-[88%] space-y-1 rounded-2xl rounded-ss-md bg-white px-4 py-3 shadow-sm">
-              <Rich text={t.hello} />
+              <Rich text={`${greeting(lang)} ${t.hello}`} />
             </div>
 
             {messages.length === 0 && (
@@ -384,27 +472,32 @@ export function AdvisorWidget({ lang }: { lang: Lang }) {
               </div>
             )}
 
-            {messages.map((m, i) =>
-              m.role === "user" ? (
-                <div key={i} className="ms-auto w-fit max-w-[85%] rounded-2xl rounded-se-md bg-nino-orange px-4 py-2.5 text-white">
-                  {m.text}
-                </div>
-              ) : (
+            {messages.map((m, i) => {
+              const isLast = i === messages.length - 1;
+              if (m.role === "user")
+                return (
+                  <div key={i} className="ms-auto w-fit max-w-[85%]">
+                    <div className="rounded-2xl rounded-se-md bg-nino-orange px-4 py-2.5 text-white">{m.text}</div>
+                    {i === messages.length - 2 && (
+                      <p className="mt-0.5 text-end text-[11px] text-nino-ink/40">✓✓ {t.seen}</p>
+                    )}
+                  </div>
+                );
+              const animating = isLast && shown !== null;
+              const visible = animating ? m.text.slice(0, shown) : m.text;
+              const { bubbles, chips } = splitReply(visible);
+              const caughtUp = animating && (shown ?? 0) >= m.text.length;
+              const showTyping = animating && (bubbles.length === 0 || Date.now() < pauseRef.current || (caughtUp && busy));
+              const done = !animating && !(busy && isLast);
+              return (
                 <div key={i} className="max-w-[88%] space-y-2">
-                  {(m.text || (busy && i === messages.length - 1)) && (
-                    <div className="space-y-1 rounded-2xl rounded-ss-md bg-white px-4 py-3 shadow-sm">
-                      {m.text ? (
-                        <Rich text={m.text} />
-                      ) : (
-                        <span className="inline-flex gap-1 py-1">
-                          {[0, 1, 2].map((d) => (
-                            <span key={d} className="h-2 w-2 animate-bounce rounded-full bg-nino-ink/30" style={{ animationDelay: `${d * 120}ms` }} />
-                          ))}
-                        </span>
-                      )}
+                  {bubbles.map((b, k) => (
+                    <div key={k} className="space-y-1 rounded-2xl rounded-ss-md bg-white px-4 py-3 shadow-sm">
+                      <Rich text={b} />
                     </div>
-                  )}
-                  {m.schools && m.schools.length > 0 && (
+                  ))}
+                  {(showTyping || (busy && isLast && !animating && !m.text)) && <Typing label={t.typing} />}
+                  {!animating && m.schools && m.schools.length > 0 && (
                     <div className="-mx-1 flex snap-x snap-mandatory gap-3 overflow-x-auto px-1 pb-2 [scrollbar-width:none]">
                       {m.schools.map((sc, k) => (
                         <div key={sc.slug} className="w-[78vw] max-w-[270px] shrink-0 snap-start overflow-hidden rounded-2xl border border-nino-line bg-white shadow-sm">
@@ -484,7 +577,7 @@ export function AdvisorWidget({ lang }: { lang: Lang }) {
                       ))}
                     </div>
                   )}
-                  {m.plan && (
+                  {!animating && m.plan && (
                     <div className="rounded-2xl bg-nino-ink p-4 text-white">
                       <p className="flex items-center gap-2 text-sm font-semibold">
                         <FileText size={16} className="text-nino-orange" /> {t.planReady}
@@ -504,9 +597,26 @@ export function AdvisorWidget({ lang }: { lang: Lang }) {
                       {t.registered}: <strong dir="ltr" className="font-mono text-nino-orange">{m.ref}</strong>
                     </div>
                   )}
+                  {done && isLast && chips.length > 0 && (
+                    <div className="flex flex-wrap gap-2 pt-1">
+                      {chips.map((c) => (
+                        <button
+                          key={c}
+                          type="button"
+                          onClick={() => {
+                            track("advisor_chip", { chip: c.slice(0, 40) });
+                            send(c);
+                          }}
+                          className="rounded-full border border-nino-orange/50 bg-white px-3.5 py-1.5 text-sm text-nino-ink transition hover:border-nino-orange hover:bg-nino-orange/5 active:scale-95"
+                        >
+                          {c}
+                        </button>
+                      ))}
+                    </div>
+                  )}
                 </div>
-              ),
-            )}
+              );
+            })}
 
             {errText && (
               <div className="rounded-2xl bg-red-50 px-4 py-3 text-sm text-red-700">
