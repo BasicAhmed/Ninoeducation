@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useState, useTransition } from "react";
+import { splitClause } from "@/lib/clause";
 import { useRouter } from "next/navigation";
 import { PenLine } from "lucide-react";
 import { respondToReferral } from "@/lib/advisor/actions";
@@ -47,7 +48,10 @@ export function ReferralResponse({ token, status, clauses }: { token: string; st
         {clauses.map((c, i) => (
           <li key={i} className="flex gap-2">
             <span className="font-semibold text-nino-orange">{i + 1}.</span>
-            <span>{c}</span>
+            <span>
+              {splitClause(c)[0] && <strong className="font-semibold">{splitClause(c)[0]}. </strong>}
+              {splitClause(c)[1]}
+            </span>
           </li>
         ))}
       </ol>

@@ -271,7 +271,7 @@ export default async function PlanPage({ params }: { params: Promise<{ id: strin
               schoolIds={Object.fromEntries(plan.schools.map((s) => [s.slug, s.id]))}
               signedBy={plan.studentSignedName}
               studentName={plan.studentName}
-              clauses={studentClauses(plan.lang, { name: plan.studentName, referenceCode: referenceCode ?? "" })}
+              clauses={studentClauses(plan.lang, { name: plan.studentName, referenceCode: referenceCode ?? "" }, plan.studentSignedAt)}
             />
           )}
 

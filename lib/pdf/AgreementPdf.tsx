@@ -1,6 +1,8 @@
 import path from "path";
 import { Circle, Defs, Document, Font, Image, LinearGradient, Page, Path, Rect, Stop, StyleSheet, Svg, Text, View, renderToBuffer } from "@react-pdf/renderer";
 import { fallbackPhoto, pickPhotos } from "./photos";
+import { splitClause } from "@/lib/clause";
+import QRCode from "qrcode";
 import type { SignatureRecord } from "@/lib/advisor/agreement";
 
 // Signed agreements (school referral agreement, student representation
@@ -27,8 +29,9 @@ const C = { orange: "#fe5200", ink: "#0b0d0f", cream: "#f6f4f1", line: "#e6e1da"
 const W = 595.28;
 
 const s = StyleSheet.create({
-  page: { fontFamily: ["PlexLatin", "Plex"] as unknown as string, fontSize: 9.5, color: C.ink, paddingTop: 36, paddingHorizontal: 40, paddingBottom: 58, lineHeight: 1.45 },
+  page: { fontFamily: ["PlexLatin", "Plex"] as unknown as string, fontSize: 9, color: C.ink, paddingTop: 36, paddingHorizontal: 40, paddingBottom: 58, lineHeight: 1.45 },
   label: { fontSize: 7, color: C.muted, letterSpacing: 1.2, fontWeight: 700 },
+  mrz: { fontFamily: "Courier-Bold", fontSize: 7.6, letterSpacing: 0.9, color: C.ink },
   footer: { position: "absolute", bottom: 22, left: 40, right: 40, fontSize: 7, color: C.muted, borderTopWidth: 1, borderTopColor: C.line, paddingTop: 5, flexDirection: "row", justifyContent: "space-between" },
 });
 
@@ -52,9 +55,19 @@ export type SignedDoc = {
 };
 
 const L = {
-  en: { issued: "Issued by", signed: "Signed electronically on", parties: "THE PARTIES", terms: "TERMS", sign: "SIGNATURES", manager: "Ahmed Osman", managerRole: "Admissions & Agreements Manager", mismatch: "Warning: this copy does not match the record held by Nino Education." },
-  ar: { issued: "صادرة عن", signed: "تم التوقيع إلكترونيًا بتاريخ", parties: "الأطراف", terms: "البنود", sign: "التوقيعات", manager: "أحمد عثمان", managerRole: "مدير القبول والاتفاقيات", mismatch: "تنبيه: هذه النسخة لا تطابق السجل المحفوظ لدى نينو إديوكيشن." },
+  en: { issued: "Issued by", signed: "Signed electronically on", parties: "THE PARTIES", terms: "TERMS", sign: "SIGNATURES", manager: "Ahmed Osman", managerRole: "Admissions & Agreements Manager", mismatch: "Warning: this copy does not match the record held by Nino Education.", record: "ELECTRONIC SIGNATURE RECORD", signedAt: "Signed", ip: "Signer IP address", version: "Agreement version", sigHash: "Signature image SHA-256", fp: "Document fingerprint (SHA-256)", note: "Signed electronically by drawing a signature on Nino Education's secure page. The fingerprint covers the full wording, the parties, the time, the IP address and the signature image; any change produces a different fingerprint. Nino keeps the original record.", scan: "Scan to read the fingerprint" },
+  ar: { issued: "صادرة عن", signed: "تم التوقيع إلكترونيًا بتاريخ", parties: "الأطراف", terms: "البنود", sign: "التوقيعات", manager: "أحمد عثمان", managerRole: "مدير القبول والاتفاقيات", mismatch: "تنبيه: هذه النسخة لا تطابق السجل المحفوظ لدى نينو إديوكيشن.", record: "سجل التوقيع الإلكتروني", signedAt: "تاريخ التوقيع", ip: "عنوان IP للموقّع", version: "إصدار الاتفاقية", sigHash: "بصمة صورة التوقيع SHA-256", fp: "بصمة المستند SHA-256", note: "تم التوقيع إلكترونيًا برسم التوقيع على صفحة نينو إديوكيشن الآمنة. تشمل البصمة النص كاملًا والأطراف والوقت وعنوان IP وصورة التوقيع، وأي تعديل ينتج بصمة مختلفة. تحتفظ نينو بالسجل الأصلي.", scan: "امسح لقراءة البصمة" },
 };
+
+/** Passport-style machine-readable lines carrying the document's fingerprint. */
+function mrzLines(d: SignedDoc) {
+  const clean = (x: string) => x.toUpperCase().replace(/[^A-Z0-9]/g, "<");
+  const name = clean(d.signerLines[0] ?? "").replace(/<+/g, "<").replace(/^<|<$/g, "") || "NINO";
+  const date = d.signedAt.slice(0, 10).replace(/-/g, "");
+  const pad = (x: string) => (x + "<".repeat(44)).slice(0, 44);
+  const h = d.hash.startsWith("MISMATCH") ? "" : d.hash.toUpperCase();
+  return [pad(`NE<${d.kind === "school" ? "SCH" : "STU"}<${name}<<${date}<<${clean(d.version)}`), pad(h.slice(0, 44)), pad(h.slice(44, 64) + "<<NINOEDUCATION<COM")];
+}
 
 function fmtDate(iso: string, lang: "ar" | "en") {
   return new Date(iso).toLocaleDateString(lang === "ar" ? "ar-EG" : "en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "Africa/Johannesburg" });
@@ -74,7 +87,7 @@ function Seal({ text }: { text: string }) {
   );
 }
 
-function Doc({ d, photo }: { d: SignedDoc; photo: Img | null }) {
+function Doc({ d, photo, qr }: { d: SignedDoc; photo: Img | null; qr: string }) {
   const ar = d.lang === "ar";
   const t = L[d.lang];
   const align = ar ? ("right" as const) : ("left" as const);
@@ -130,11 +143,14 @@ function Doc({ d, photo }: { d: SignedDoc; photo: Img | null }) {
         {/* clauses */}
         <Text style={[lb, { marginTop: 16, marginBottom: 6, textAlign: align }]}>{t.terms}</Text>
         {d.clauses.map((c, i) => (
-          <View key={i} wrap={false} style={{ flexDirection: row, marginBottom: 7, gap: 8 }}>
+          <View key={i} wrap={false} style={{ flexDirection: row, marginBottom: 5, gap: 8 }}>
             <View style={{ width: 18, height: 18, borderRadius: 9, backgroundColor: C.ink, alignItems: "center", justifyContent: "center" }}>
               <Text style={{ fontSize: 7.5, fontWeight: 700, color: C.white, lineHeight: 1 }}>{String(i + 1).padStart(2, "0")}</Text>
             </View>
-            <Text style={{ flex: 1, textAlign: align, paddingTop: 2 }}>{c}</Text>
+            <Text style={{ flex: 1, textAlign: align, paddingTop: 2 }}>
+              {splitClause(c)[0] ? <Text style={{ fontWeight: 700 }}>{splitClause(c)[0]}{ar ? ": " : ". "}</Text> : null}
+              {splitClause(c)[1]}
+            </Text>
           </View>
         ))}
 
@@ -169,12 +185,41 @@ function Doc({ d, photo }: { d: SignedDoc; photo: Img | null }) {
           </View>
         </View>
 
-        {/* electronic signature note */}
-        <View wrap={false} style={{ marginTop: 10, backgroundColor: C.cream, borderRadius: 10, padding: 10 }}>
-          <Text style={{ fontSize: 8.5, textAlign: align }}>
-            {t.signed} {fmtDate(d.signedAt, d.lang)}
-          </Text>
-          {d.hash.startsWith("MISMATCH") && <Text style={{ fontSize: 8.5, fontWeight: 700, color: "#b91c1c", marginTop: 3, textAlign: align }}>{t.mismatch}</Text>}
+        {/* electronic signature record (kept together) */}
+        <View wrap={false} style={{ marginTop: 10 }}>
+          <View style={{ flexDirection: row, gap: 10, backgroundColor: C.cream, borderRadius: 10, padding: 10 }}>
+            <View style={{ flex: 1, fontSize: 7.8 }}>
+              <Text style={[lb, { textAlign: align }]}>{t.record}</Text>
+              <Text style={{ marginTop: 3, textAlign: align }}>
+                {t.signedAt}: {new Date(d.signedAt).toUTCString()}
+              </Text>
+              <Text style={{ textAlign: align }}>
+                {t.ip}: {d.signerIp ?? "—"}
+              </Text>
+              <Text style={{ textAlign: align }}>
+                {t.version}: {d.version}
+              </Text>
+              <Text style={{ textAlign: align }}>
+                {t.sigHash}: {d.signatureSha256}
+              </Text>
+              <Text style={{ fontWeight: 700, textAlign: align, color: d.hash.startsWith("MISMATCH") ? "#b91c1c" : C.ink }}>
+                {t.fp}: {d.hash.startsWith("MISMATCH") ? t.mismatch : d.hash}
+              </Text>
+              <Text style={{ color: C.muted, marginTop: 3, fontSize: 7, textAlign: align }}>{t.note}</Text>
+            </View>
+            <View style={{ width: 78, alignItems: "center" }}>
+              {/* eslint-disable-next-line jsx-a11y/alt-text */}
+              <Image src={qr} style={{ width: 70, height: 70 }} />
+              <Text style={{ fontSize: 5.8, color: C.muted, textAlign: "center", marginTop: 3 }}>{t.scan}</Text>
+            </View>
+          </View>
+          <View style={{ marginTop: 6, paddingHorizontal: 10 }}>
+            {mrzLines(d).map((l, i) => (
+              <Text key={i} style={s.mrz}>
+                {l}
+              </Text>
+            ))}
+          </View>
         </View>
 
         <View style={[s.footer, { flexDirection: row }]} fixed>
@@ -189,7 +234,8 @@ function Doc({ d, photo }: { d: SignedDoc; photo: Img | null }) {
 export async function renderSignedPdf(d: SignedDoc) {
   const lib = await pickPhotos(d.documentId, [{ tag: "airfield", n: 1 }]).catch(() => ({}) as Record<string, (Img | null)[]>);
   const photo = lib.airfield?.[0] ?? (await fallbackPhoto().catch(() => null));
-  return renderToBuffer(<Doc d={d} photo={photo} />);
+  const qr = await QRCode.toDataURL(`NINO EDUCATION · ${d.title} · SHA-256 ${d.hash}`, { margin: 0, width: 300 });
+  return renderToBuffer(<Doc d={d} photo={photo} qr={qr} />);
 }
 
 /** School referral agreement. */
@@ -202,7 +248,7 @@ export function renderAgreementPdf(r: SignatureRecord, hash: string, signaturePn
     clauses: r.clauses,
     signerLabel: "SIGNED FOR THE SCHOOL",
     kind: "school",
-    signerLines: [r.signerName, r.signerRole, r.schoolName],
+    signerLines: [r.signerName, r.signerRole, r.signerEmail, r.schoolName],
     signaturePng,
     signedAt: r.signedAt,
     signerIp: r.signerIp,
