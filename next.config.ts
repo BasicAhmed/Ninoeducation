@@ -41,6 +41,8 @@ const nextConfig: NextConfig = {
   },
   // react-pdf ships native-ish ESM that shouldn't be bundled.
   serverExternalPackages: ["@react-pdf/renderer"],
+  // Photo uploads for the PDF library are resized in the browser first, then sent one at a time.
+  experimental: { serverActions: { bodySizeLimit: "4mb" } },
   async redirects() {
     return oldWordPress.map((r) => ({ ...r, permanent: true }));
   },

@@ -19,6 +19,10 @@ export type PlanSchool = {
   hasAccommodation: boolean;
   contactEmail: string | null;
   offerEligible: boolean;
+  /** The school's own cover photo (first gallery image), if any. */
+  image: string | null;
+  airportCode: string;
+  fleet: string[];
   reason: string;
   budget: ReturnType<typeof budgetFor>;
 };
@@ -130,6 +134,9 @@ export async function getPlan(id: string): Promise<PlanView | null> {
         hasAccommodation: s.hasAccommodation,
         contactEmail: s.contactEmail,
         offerEligible: s.offerEligible,
+        image: s.heroImageUrl || null,
+        airportCode: s.airportCode,
+        fleet: (s.aircraftFleet ?? "").split(",").map((x) => x.trim()).filter(Boolean).slice(0, 4),
         reason: pick.reason,
         budget: budgetFor({ priceMinUsd: s.priceMinUsd, priceMaxUsd: s.priceMaxUsd, durationMonths }, profile.country === "ZA" ? profile.accommodationNeeded === true : profile.accommodationNeeded !== false, profile.country === "ZA"),
       };
