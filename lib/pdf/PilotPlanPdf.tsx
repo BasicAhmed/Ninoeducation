@@ -172,11 +172,10 @@ function Shade({ w, h, from = 0.15, to = 0.92 }: { w: number; h: number; from?: 
   );
 }
 
-function Footer({ id, ar }: { id: string; ar: boolean }) {
+function Footer({ ar }: { ar: boolean }) {
   return (
     <View style={[s.footer, { flexDirection: ar ? "row-reverse" : "row" }]} fixed>
       <Text>Nino Education · ninoeducation.com · WhatsApp +{WHATSAPP_NUMBER}</Text>
-      <Text>PLAN {id.slice(0, 8).toUpperCase()}</Text>
     </View>
   );
 }
@@ -237,7 +236,6 @@ function PlanDoc({ plan, a }: { plan: PlanView; a: Assets }) {
 
   const from = (p.residence ?? p.country ?? "").toUpperCase() || "—";
   const to = top?.airportCode ?? "FA??";
-  const flight = `NE${plan.id.replace(/[^A-Za-z0-9]/g, "").slice(0, 4).toUpperCase()}`;
 
   // Budget fuel check
   const b = top?.budget;
@@ -286,7 +284,6 @@ function PlanDoc({ plan, a }: { plan: PlanView; a: Assets }) {
           <View style={{ flex: 1, padding: 18 }}>
             <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
               <Text style={{ fontSize: 8, letterSpacing: 2, fontWeight: 700, color: C.orange }}>PILOT TRAINING PLAN</Text>
-              <Text style={{ fontSize: 8, color: C.muted }}>REF {flight}</Text>
             </View>
             <View style={{ flexDirection: "row", alignItems: "center", marginTop: 14 }}>
               <View>
@@ -404,7 +401,7 @@ function PlanDoc({ plan, a }: { plan: PlanView; a: Assets }) {
             {city && <Text style={{ marginTop: 6, fontSize: 9, color: C.muted, lineHeight: 1.5, textAlign: align }}>{city.altitude[plan.lang]}</Text>}
           </View>
         </View>
-        <Footer id={plan.id} ar={ar} />
+        <Footer ar={ar} />
       </Page>
 
       {/* ================= 3. SCHOOLS ================= */}
@@ -460,7 +457,7 @@ function PlanDoc({ plan, a }: { plan: PlanView; a: Assets }) {
             </View>
           ))}
         </View>
-        <Footer id={plan.id} ar={ar} />
+        <Footer ar={ar} />
       </Page>
 
       {/* ================= 4. FUEL CHECK ================= */}
@@ -524,7 +521,7 @@ function PlanDoc({ plan, a }: { plan: PlanView; a: Assets }) {
           <Photo img={a.life[0] ?? a.libAirfield[1] ?? a.airfield[0] ?? null} w={(W - 90) * 0.6} h={190} radius={14} />
           <Photo img={a.life[1] ?? a.libAirfield[2] ?? null} w={(W - 90) * 0.4} h={190} radius={14} />
         </View>
-        <Footer id={plan.id} ar={ar} />
+        <Footer ar={ar} />
       </Page>
 
       {/* ================= 5. PRE-FLIGHT CHECKLIST ================= */}

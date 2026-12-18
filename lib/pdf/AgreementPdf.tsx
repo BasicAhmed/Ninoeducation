@@ -1,5 +1,4 @@
 import path from "path";
-import QRCode from "qrcode";
 import { Circle, Defs, Document, Font, Image, LinearGradient, Page, Path, Rect, Stop, StyleSheet, Svg, Text, View, renderToBuffer } from "@react-pdf/renderer";
 import { fallbackPhoto, pickPhotos } from "./photos";
 import type { SignatureRecord } from "@/lib/advisor/agreement";
@@ -31,7 +30,6 @@ const s = StyleSheet.create({
   page: { fontFamily: ["PlexLatin", "Plex"] as unknown as string, fontSize: 9.5, color: C.ink, paddingTop: 36, paddingHorizontal: 40, paddingBottom: 58, lineHeight: 1.45 },
   label: { fontSize: 7, color: C.muted, letterSpacing: 1.2, fontWeight: 700 },
   footer: { position: "absolute", bottom: 22, left: 40, right: 40, fontSize: 7, color: C.muted, borderTopWidth: 1, borderTopColor: C.line, paddingTop: 5, flexDirection: "row", justifyContent: "space-between" },
-  mrz: { fontFamily: "Courier-Bold", fontSize: 7.6, letterSpacing: 0.9, color: C.ink },
 });
 
 type Img = { data: Buffer; format: "jpg" | "png" };
@@ -54,17 +52,12 @@ export type SignedDoc = {
 };
 
 const L = {
-  en: { issued: "Issued by", record: "ELECTRONIC SIGNATURE RECORD", signed: "Signed", ip: "Signer IP address", version: "Agreement version", sigHash: "Signature image SHA-256", fp: "Document fingerprint (SHA-256)", note: "Signed electronically by drawing a signature on Nino Education's secure page. The fingerprint covers the full wording, the parties, the time, the IP address and the signature image; any change produces a different fingerprint. Nino keeps the original record.", doc: "Document", parties: "THE PARTIES", terms: "TERMS", sign: "SIGNATURES", scan: "Scan to read this document's fingerprint", sealed: "SEALED", between: "Between" },
-  ar: { issued: "صادرة عن", record: "سجل التوقيع الإلكتروني", signed: "تاريخ التوقيع", ip: "عنوان IP للموقّع", version: "إصدار الاتفاقية", sigHash: "بصمة صورة التوقيع SHA-256", fp: "بصمة المستند SHA-256", note: "تم التوقيع إلكترونيًا برسم التوقيع على صفحة نينو إديوكيشن الآمنة. البصمة تشمل النص كاملًا والأطراف والوقت وعنوان IP وصورة التوقيع، وأي تغيير ينتج بصمة مختلفة. تحتفظ نينو بالسجل الأصلي.", doc: "مستند", parties: "الأطراف", terms: "البنود", sign: "التوقيعات", scan: "امسح لقراءة بصمة المستند", sealed: "موثّق", between: "بين" },
+  en: { issued: "Issued by", signed: "Signed electronically on", parties: "THE PARTIES", terms: "TERMS", sign: "SIGNATURES", manager: "Ahmed Osman", managerRole: "Admissions & Agreements Manager", mismatch: "Warning: this copy does not match the record held by Nino Education." },
+  ar: { issued: "صادرة عن", signed: "تم التوقيع إلكترونيًا بتاريخ", parties: "الأطراف", terms: "البنود", sign: "التوقيعات", manager: "أحمد عثمان", managerRole: "مدير القبول والاتفاقيات", mismatch: "تنبيه: هذه النسخة لا تطابق السجل المحفوظ لدى نينو إديوكيشن." },
 };
 
-/** Passport-style machine-readable lines carrying the document's fingerprint. */
-function mrzLines(d: SignedDoc) {
-  const clean = (x: string) => x.toUpperCase().replace(/[^A-Z0-9]/g, "<");
-  const name = clean(d.signerLines[0] ?? "").replace(/<+/g, "<") || "SIGNER";
-  const date = d.signedAt.slice(0, 10).replace(/-/g, "");
-  const pad = (x: string) => (x + "<".repeat(44)).slice(0, 44);
-  return [pad(`NE<${d.kind === "school" ? "SCH" : "STU"}<${name}<<${date}`), pad(`${clean(d.documentId)}<<${clean(d.version)}`), pad(d.hash.slice(0, 44).toUpperCase()), pad(d.hash.slice(44, 64).toUpperCase() + "<<NINOEDUCATION<COM")];
+function fmtDate(iso: string, lang: "ar" | "en") {
+  return new Date(iso).toLocaleDateString(lang === "ar" ? "ar-EG" : "en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "Africa/Johannesburg" });
 }
 
 /** A round seal drawn in vector, used for Nino's side of the signature. */
@@ -81,7 +74,7 @@ function Seal({ text }: { text: string }) {
   );
 }
 
-function Doc({ d, photo, qr }: { d: SignedDoc; photo: Img | null; qr: string }) {
+function Doc({ d, photo }: { d: SignedDoc; photo: Img | null }) {
   const ar = d.lang === "ar";
   const t = L[d.lang];
   const align = ar ? ("right" as const) : ("left" as const);
@@ -112,9 +105,6 @@ function Doc({ d, photo, qr }: { d: SignedDoc; photo: Img | null; qr: string }) 
               <Image src={path.join(root, "lib/pdf/assets/icon-white.png")} style={{ width: 24, height: 24 }} />
               <Text style={{ fontSize: 10.5, fontWeight: 700, color: C.white }}>{ar ? "نينو إديوكيشن" : "Nino Education"}</Text>
             </View>
-            <Text style={{ fontSize: 7.5, color: "#ffffffb3", letterSpacing: 1 }}>
-              {t.doc} {d.documentId.slice(0, 8).toUpperCase()} · v{d.version}
-            </Text>
           </View>
           <View style={{ position: "absolute", left: 40, right: 40, bottom: 20 }}>
             <Text style={{ fontSize: 22, fontWeight: 700, color: C.white, lineHeight: 1.25, textAlign: align }}>{d.title}</Text>
@@ -162,7 +152,7 @@ function Doc({ d, photo, qr }: { d: SignedDoc; photo: Img | null; qr: string }) 
                     {l}
                   </Text>
                 ))}
-                <Text style={{ color: C.muted, fontSize: 8, textAlign: align }}>{new Date(d.signedAt).toUTCString()}</Text>
+                <Text style={{ color: C.muted, fontSize: 8, textAlign: align }}>{fmtDate(d.signedAt, d.lang)}</Text>
               </View>
             </View>
             <View style={{ flex: 1, borderWidth: 1, borderColor: C.line, borderRadius: 10, padding: 10 }}>
@@ -171,55 +161,25 @@ function Doc({ d, photo, qr }: { d: SignedDoc; photo: Img | null; qr: string }) 
                 <Seal text="NINO · SEALED" />
               </View>
               <View style={{ borderTopWidth: 1, borderTopColor: C.ink, paddingTop: 3 }}>
-                <Text style={{ fontWeight: 700, textAlign: align }}>Nino Education</Text>
-                <Text style={{ color: C.muted, textAlign: align }}>ninoeducation.com</Text>
+                <Text style={{ fontWeight: 700, textAlign: align }}>{t.manager}</Text>
+                <Text style={{ textAlign: align }}>{t.managerRole}</Text>
+                <Text style={{ color: C.muted, textAlign: align }}>Nino Education</Text>
               </View>
             </View>
           </View>
         </View>
 
-        {/* electronic record + QR + security strip, kept together */}
-        <View wrap={false} style={{ marginTop: 10 }}>
-        <View style={{ flexDirection: row, gap: 10, backgroundColor: C.cream, borderRadius: 10, padding: 10 }}>
-          <View style={{ flex: 1, fontSize: 7.8 }}>
-            <Text style={[lb, { textAlign: align }]}>{t.record}</Text>
-            <Text style={{ marginTop: 3, textAlign: align }}>
-              {t.signed}: {new Date(d.signedAt).toUTCString()}
-            </Text>
-            <Text style={{ textAlign: align }}>
-              {t.ip}: {d.signerIp ?? "—"}
-            </Text>
-            <Text style={{ textAlign: align }}>
-              {t.version}: {d.version}
-            </Text>
-            <Text style={{ textAlign: align }}>
-              {t.sigHash}: {d.signatureSha256}
-            </Text>
-            <Text style={{ fontWeight: 700, textAlign: align }}>
-              {t.fp}: {d.hash}
-            </Text>
-            <Text style={{ color: C.muted, marginTop: 3, fontSize: 7, textAlign: align }}>{t.note}</Text>
-          </View>
-          <View style={{ width: 78, alignItems: "center" }}>
-            {/* eslint-disable-next-line jsx-a11y/alt-text */}
-            <Image src={qr} style={{ width: 70, height: 70 }} />
-            <Text style={{ fontSize: 5.8, color: C.muted, textAlign: "center", marginTop: 3 }}>{t.scan}</Text>
-          </View>
-        </View>
-
-        {/* passport-style security strip */}
-        <View style={{ marginTop: 6, paddingHorizontal: 10 }}>
-          {mrzLines(d).map((l, i) => (
-            <Text key={i} style={s.mrz}>
-              {l}
-            </Text>
-          ))}
-        </View>
+        {/* electronic signature note */}
+        <View wrap={false} style={{ marginTop: 10, backgroundColor: C.cream, borderRadius: 10, padding: 10 }}>
+          <Text style={{ fontSize: 8.5, textAlign: align }}>
+            {t.signed} {fmtDate(d.signedAt, d.lang)}
+          </Text>
+          {d.hash.startsWith("MISMATCH") && <Text style={{ fontSize: 8.5, fontWeight: 700, color: "#b91c1c", marginTop: 3, textAlign: align }}>{t.mismatch}</Text>}
         </View>
 
         <View style={[s.footer, { flexDirection: row }]} fixed>
           <Text>Nino Education · {d.title}</Text>
-          <Text render={({ pageNumber, totalPages }) => `${d.documentId.slice(0, 8).toUpperCase()} · ${pageNumber}/${totalPages}`} />
+          <Text render={({ pageNumber, totalPages }) => `${pageNumber} / ${totalPages}`} />
         </View>
       </Page>
     </Document>
@@ -229,8 +189,7 @@ function Doc({ d, photo, qr }: { d: SignedDoc; photo: Img | null; qr: string }) 
 export async function renderSignedPdf(d: SignedDoc) {
   const lib = await pickPhotos(d.documentId, [{ tag: "airfield", n: 1 }]).catch(() => ({}) as Record<string, (Img | null)[]>);
   const photo = lib.airfield?.[0] ?? (await fallbackPhoto().catch(() => null));
-  const qr = await QRCode.toDataURL(`NINO-EDUCATION DOC ${d.documentId} SHA256 ${d.hash}`, { margin: 0, width: 300 });
-  return renderToBuffer(<Doc d={d} photo={photo} qr={qr} />);
+  return renderToBuffer(<Doc d={d} photo={photo} />);
 }
 
 /** School referral agreement. */
@@ -243,7 +202,7 @@ export function renderAgreementPdf(r: SignatureRecord, hash: string, signaturePn
     clauses: r.clauses,
     signerLabel: "SIGNED FOR THE SCHOOL",
     kind: "school",
-    signerLines: [r.signerName, r.signerRole, r.signerEmail, r.schoolName],
+    signerLines: [r.signerName, r.signerRole, r.schoolName],
     signaturePng,
     signedAt: r.signedAt,
     signerIp: r.signerIp,
@@ -259,7 +218,7 @@ export function renderStudentAgreementPdf(r: import("@/lib/advisor/agreement").S
   return renderSignedPdf({
     lang: r.lang,
     title: ar ? "اتفاقية تمثيل الطالب" : "Student Representation Agreement",
-    subtitle: ar ? `${r.studentName} · رقم الرحلة ${r.referenceCode}` : `${r.studentName} · Flight number ${r.referenceCode}`,
+    subtitle: ar ? `${r.studentName} · رقم الملف ${r.referenceCode}` : `${r.studentName} · File number ${r.referenceCode}`,
     documentId: r.documentId,
     clauses: r.clauses,
     signerLabel: ar ? (r.relation === "parent" ? "توقيع ولي الأمر" : "توقيع الطالب") : r.relation === "parent" ? "SIGNED BY PARENT / GUARDIAN" : "SIGNED BY THE STUDENT",
