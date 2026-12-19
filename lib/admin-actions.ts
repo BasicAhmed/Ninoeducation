@@ -375,3 +375,15 @@ export async function deleteConsultationBooking(formData: FormData) {
   await db.delete(consultationBookings).where(eq(consultationBookings.id, id));
   redirect("/admin/consultations");
 }
+
+/** Deletes pending call requests that fail the spam checks (old spam from before the filter). */
+export async function deleteSpamBookings() {
+  await requireAdmin();
+  const { bookingSpamReason } = await import("@/lib/spam");
+  const rows = await db.select().from(consultationBookings).where(eq(consultationBookings.status, "pending"));
+  const ids = rows
+    .filter((r) => bookingSpamReason({ name: r.name, email: r.email, whatsapp: r.whatsapp, topic: r.topic, preferredDate: new Date().toISOString().slice(0, 10) })) // skip the date check for old requests
+    .map((r) => r.id);
+  if (ids.length) await db.delete(consultationBookings).where(inArray(consultationBookings.id, ids));
+  redirect(`/admin/consultations?cleaned=${ids.length}`);
+}

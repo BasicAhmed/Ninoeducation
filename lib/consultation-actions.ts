@@ -12,6 +12,8 @@ import {
   consultationBookingReceivedSubject,
 } from "@/emails/ConsultationBookingReceived";
 import { ADMIN_NOTIFICATION_EMAIL } from "@/lib/constants";
+import { headers } from "next/headers";
+import { bookingSpamReason, ipBurst, tooFastOrMissing } from "@/lib/spam";
 
 export async function submitConsultationBooking(formData: FormData) {
   const lang = String(formData.get("lang") || "ar") === "en" ? "en" : "ar";
@@ -27,6 +29,29 @@ export async function submitConsultationBooking(formData: FormData) {
   if (!name || !email || !whatsapp || !preferredDate || !preferredTime) {
     redirect("/consultation?error=missing");
   }
+
+  // Spam filter: caught submissions see the normal thank-you page, but
+  // nothing is saved and no email goes out.
+  const ip = (await headers()).get("x-forwarded-for")?.split(",")[0]?.trim() ?? null;
+  const spam =
+    (String(formData.get("company_website") || "") ? "honeypot" : null) ??
+    (tooFastOrMissing(String(formData.get("_t") || "") || null) ? "timing" : null) ??
+    bookingSpamReason({ name, email, whatsapp, topic, preferredDate }) ??
+    (ipBurst(ip) ? "burst" : null);
+  if (spam) {
+    console.warn(`consultation booking blocked (${spam})`, ip);
+    redirect("/consultation/thank-you");
+  }
+
+  // Same person booking again within a day: keep the first request only.
+  const dayAgo = new Date(Date.now() - 24 * 3600_000).toISOString();
+  const dupe = await db
+    .select({ id: consultationBookings.id })
+    .from(consultationBookings)
+    .where(sql`(lower(${consultationBookings.email}) = ${email} or ${consultationBookings.whatsapp} = ${whatsapp}) and ${consultationBookings.createdAt} > ${dayAgo}`)
+    .limit(1)
+    .catch(() => []);
+  if (dupe[0]) redirect("/consultation/thank-you");
 
   const now = new Date().toISOString();
   const id = randomUUID();

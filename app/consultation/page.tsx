@@ -5,6 +5,7 @@ import { getLang } from "@/lib/i18n/get-lang";
 import { dictionaries } from "@/lib/i18n/dictionaries";
 import { submitConsultationBooking } from "@/lib/consultation-actions";
 import { inputClass } from "@/lib/form-styles";
+import { FormGuard } from "@/components/FormGuard";
 
 export const generateMetadata = () => pageMetadata("/consultation");
 
@@ -26,8 +27,9 @@ export default async function ConsultationPage({
           <h1 className="mt-3 font-display text-3xl md:text-4xl">{t.title}</h1>
           <p className="mt-3 text-nino-ink/70">{t.subtitle}</p>
 
-          <form action={submitConsultationBooking} className="mt-8 space-y-5 rounded-2xl border border-nino-line bg-white p-6">
+          <form action={submitConsultationBooking} className="relative mt-8 space-y-5 rounded-2xl border border-nino-line bg-white p-6">
             <input type="hidden" name="lang" value={lang} />
+            <FormGuard />
 
             {sp.error === "missing" && (
               <p className="rounded-lg bg-red-50 px-3 py-2 text-xs text-red-600">{t.errorMissing}</p>
@@ -82,6 +84,7 @@ export default async function ConsultationPage({
                   name="preferredDate"
                   type="date"
                   required
+                  min={new Date().toISOString().slice(0, 10)}
                   className={`mt-1.5 w-full ${inputClass()}`}
                 />
               </div>
