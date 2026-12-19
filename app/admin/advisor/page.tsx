@@ -8,6 +8,7 @@ import type Anthropic from "@anthropic-ai/sdk";
 import type { StudentProfile } from "@/lib/advisor/profile";
 import type { PassportChecks } from "@/lib/advisor/passport";
 import { COUNTRIES } from "@/lib/countries";
+import { consultantName } from "@/lib/consultants";
 import { PassportAdminButtons } from "@/components/advisor/PassportAdminButtons";
 import { LeadAssist } from "@/components/admin/LeadAssist";
 import { SupportToggle } from "@/components/admin/SupportToggle";
@@ -113,6 +114,9 @@ export default async function AdminAdvisorPage({ searchParams }: { searchParams:
                 <span className={`rounded-full px-3 py-1 text-xs font-medium ${TIER_STYLE[s.tier]}`}>{TIER[s.tier]}</span>
                 <span className="font-display text-2xl">{s.score}</span>
                 <span className="font-semibold">{p.name ?? "زائر بدون اسم"}</span>
+                {p.consultant && (
+                  <span className="rounded-full bg-nino-orange/10 px-3 py-1 text-xs font-medium text-nino-orange">المستشار: {consultantName(p.consultant, "ar")}</span>
+                )}
                 <span className="text-sm text-nino-ink/60">
                   {[country, p.age && `${p.age} سنة`, p.licenceGoal, p.budgetUsd && `$${p.budgetUsd.toLocaleString("en-US")}`, p.funding, p.startMonths !== undefined && `يبدأ خلال ${p.startMonths} شهر`]
                     .filter(Boolean)

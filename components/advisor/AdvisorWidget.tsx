@@ -8,6 +8,11 @@ import type { Lang } from "@/lib/i18n/dictionaries";
 import { localHref } from "@/lib/i18n/href";
 
 import type { SchoolCard } from "@/lib/advisor/tools";
+import { ApplyFlow } from "./ApplyFlow";
+
+// Tapping (or typing) this starts the in-chat application form instead of a chat reply.
+const APPLY = { ar: "عاوز أقدم", en: "I want to apply" };
+const isApply = (s: string) => /^(عاوز|عايز|أبغى|ابغى|أريد|اريد|ودي)\s*(أقدم|اقدم|التقديم)[.!؟?]*$|^i\s*want\s*to\s*apply[.!?]*$/i.test(s.trim());
 
 type Msg = { role: "user" | "assistant"; text: string; plan?: { url: string; id: string }; ref?: string | null; schools?: SchoolCard[] };
 
@@ -183,6 +188,7 @@ export function AdvisorWidget({ lang }: { lang: Lang }) {
   const startRef = useRef(0);
   const pauseRef = useRef(0);
   const liveRef = useRef<{ text: string; busy: boolean }>({ text: "", busy: false });
+  const [applying, setApplying] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [errDetail, setErrDetail] = useState<string | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
@@ -269,6 +275,13 @@ export function AdvisorWidget({ lang }: { lang: Lang }) {
     async (text: string) => {
       const msg = text.trim();
       if (!msg || busy) return;
+      if (isApply(msg)) {
+        setInput("");
+        setError(null);
+        setApplying(true);
+        track("apply_flow_start", { page: pathname ?? "" });
+        return;
+      }
       setError(null);
       setErrDetail(null);
       setInput("");
@@ -457,8 +470,15 @@ export function AdvisorWidget({ lang }: { lang: Lang }) {
               <Rich text={`${greeting(lang)} ${t.hello}`} />
             </div>
 
-            {messages.length === 0 && (
+            {messages.length === 0 && !applying && (
               <div className="flex flex-wrap gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => send(APPLY[lang])}
+                  className="rounded-full bg-nino-orange px-3.5 py-1.5 text-sm font-medium text-white hover:bg-nino-ink"
+                >
+                  {APPLY[lang]}
+                </button>
                 {t.chips.map((c) => (
                   <button
                     key={c}
@@ -618,6 +638,25 @@ export function AdvisorWidget({ lang }: { lang: Lang }) {
               );
             })}
 
+            {applying && (
+              <ApplyFlow
+                lang={lang}
+                sessionId={sessionId}
+                page={pathname ?? ""}
+                local={typeof document !== "undefined" && /(?:^|;\s*)nino_cc=ZA/.test(document.cookie)}
+                onStep={() => {
+                  const el = scrollRef.current;
+                  if (el) el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
+                }}
+                onCancel={() => setApplying(false)}
+                onDone={(r, summary) => {
+                  setSessionId(r.sessionId);
+                  setMessages((m) => [...m, { role: "user", text: summary }, { role: "assistant", text: r.reply, plan: { url: r.url, id: r.planId }, ref: r.referenceCode }]);
+                  setApplying(false);
+                }}
+              />
+            )}
+
             {errText && (
               <div className="rounded-2xl bg-red-50 px-4 py-3 text-sm text-red-700">
                 {errText}{" "}
@@ -632,6 +671,7 @@ export function AdvisorWidget({ lang }: { lang: Lang }) {
           </div>
 
           <form
+            hidden={applying}
             onSubmit={(e) => {
               e.preventDefault();
               send(input);

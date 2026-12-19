@@ -29,6 +29,8 @@ export type StudentProfile = {
   parentWhatsapp?: string;
   passportVerified?: boolean;
   notes?: string;
+  /** Set only by the in-chat application form: the Nino consultant they had a call with (lib/consultants.ts id). */
+  consultant?: string;
 };
 
 export type ScorePart = { label: string; points: number; max: number };
