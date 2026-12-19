@@ -36,7 +36,7 @@ export async function submitConsultationBooking(formData: FormData) {
   const spam =
     (String(formData.get("company_website") || "") ? "honeypot" : null) ??
     (tooFastOrMissing(String(formData.get("_t") || "") || null) ? "timing" : null) ??
-    bookingSpamReason({ name, email, whatsapp, topic, preferredDate }) ??
+    bookingSpamReason({ name, email, whatsapp, topic, preferredDate, referenceCode }) ??
     (ipBurst(ip) ? "burst" : null);
   if (spam) {
     console.warn(`consultation booking blocked (${spam})`, ip);

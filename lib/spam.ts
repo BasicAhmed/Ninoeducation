@@ -7,7 +7,17 @@ const FOREIGN_SCRIPT = /[\u0400-\u04FF\u4E00-\u9FFF\u3040-\u30FF\uAC00-\uD7AF]/;
 const SPAM_WORDS = /\b(seo|backlinks?|casino|crypto ?invest|bitcoin|forex|viagra|loan offer|web ?design services|rank your (site|website)|guest post|traffic to your|lead generation|promote your|whatsapp marketing|telegram)\b/i;
 const DISPOSABLE = /@(mailinator|guerrillamail|10minutemail|tempmail|temp-mail|yopmail|trashmail|sharklasers|getnada|dispostable|maildrop|fakeinbox|throwawaymail)\./i;
 
-export type BookingFields = { name: string; email: string; whatsapp: string; topic: string | null; preferredDate: string };
+export type BookingFields = { name: string; email: string; whatsapp: string; topic: string | null; preferredDate: string; referenceCode?: string | null; createdAt?: string };
+
+/** Random bot strings like "CWnFzHlzQxLASQiykvEZKvu": long words with capitals scattered inside. */
+function gibberish(text: string) {
+  return text.split(/\s+/).some((w) => {
+    if (!/^[A-Za-z]{8,}$/.test(w)) return false;
+    const innerCaps = (w.slice(1).match(/[A-Z]/g) ?? []).length;
+    const noVowelRun = /[^aeiouAEIOU]{6,}/.test(w);
+    return innerCaps >= 3 || (innerCaps >= 2 && noVowelRun);
+  });
+}
 
 /** Returns why a booking looks like spam, or null if it looks real. */
 export function bookingSpamReason(b: BookingFields): string | null {
@@ -15,13 +25,19 @@ export function bookingSpamReason(b: BookingFields): string | null {
   if (LINK.test(text)) return "link";
   if (FOREIGN_SCRIPT.test(text)) return "script";
   if (SPAM_WORDS.test(text)) return "keywords";
+  if (gibberish(`${text} ${b.referenceCode ?? ""}`)) return "gibberish";
+  // Real reference codes look like NE-1234; anything else in that box is noise.
+  if (b.referenceCode && !/^[A-Z]{2,4}-?[A-Z0-9]{3,8}$/i.test(b.referenceCode.trim())) return "reference";
   if (b.name.length < 2 || b.name.length > 60 || /\d{3,}|[<>{}@]/.test(b.name)) return "name";
   if (!/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(b.email) || DISPOSABLE.test(b.email)) return "email";
+  // "d.a.v.i.de.a.c.cetta1@gmail.com": the dot trick bots use to reuse one Gmail inbox.
+  if (/@g(oogle)?mail\.com$/i.test(b.email) && (b.email.split("@")[0].match(/\./g) ?? []).length >= 3) return "email-dots";
   const digits = b.whatsapp.replace(/\D/g, "");
   if (/[a-z]/i.test(b.whatsapp) || digits.length < 7 || digits.length > 15 || /^(\d)\1+$/.test(digits)) return "phone";
+  // The requested day must be on/after the day the request was made (old rows: their own created date).
   const d = Date.parse(b.preferredDate);
-  const today = Date.now() - 36 * 3600_000;
-  if (Number.isNaN(d) || d < today || d > Date.now() + 366 * 24 * 3600_000) return "date";
+  const madeAt = b.createdAt ? Date.parse(b.createdAt) : Date.now();
+  if (Number.isNaN(d) || d < madeAt - 36 * 3600_000 || d > madeAt + 366 * 24 * 3600_000) return "date";
   return null;
 }
 

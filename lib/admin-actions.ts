@@ -382,7 +382,7 @@ export async function deleteSpamBookings() {
   const { bookingSpamReason } = await import("@/lib/spam");
   const rows = await db.select().from(consultationBookings).where(eq(consultationBookings.status, "pending"));
   const ids = rows
-    .filter((r) => bookingSpamReason({ name: r.name, email: r.email, whatsapp: r.whatsapp, topic: r.topic, preferredDate: new Date().toISOString().slice(0, 10) })) // skip the date check for old requests
+    .filter((r) => bookingSpamReason({ name: r.name, email: r.email, whatsapp: r.whatsapp, topic: r.topic, preferredDate: r.preferredDate, referenceCode: r.referenceCode, createdAt: r.createdAt }))
     .map((r) => r.id);
   if (ids.length) await db.delete(consultationBookings).where(inArray(consultationBookings.id, ids));
   redirect(`/admin/consultations?cleaned=${ids.length}`);

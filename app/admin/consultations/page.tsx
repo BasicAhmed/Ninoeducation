@@ -8,8 +8,7 @@ import { bookingSpamReason } from "@/lib/spam";
 export default async function AdminConsultationsPage({ searchParams }: { searchParams: Promise<{ cleaned?: string }> }) {
   const sp = await searchParams;
   const rows = await db.select().from(consultationBookings).orderBy(desc(consultationBookings.createdAt));
-  const today = new Date().toISOString().slice(0, 10);
-  const spam = rows.filter((r) => r.status === "pending" && bookingSpamReason({ ...r, preferredDate: today })).length;
+  const spam = rows.filter((r) => r.status === "pending" && bookingSpamReason(r)).length;
   return (
     <>
       {(spam > 0 || sp.cleaned) && (
